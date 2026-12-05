@@ -2,7 +2,7 @@
 
 **KasKita** is a cash book application for Micro, Small and Medium Enterprises (MSMEs). Owners and staff record income and expenses, attach receipt photos as proof, and see their balance and totals on a dashboard. It is available as an Android mobile app and as a web app.
 
-Developed by [Student Name], [Student Class], [School Name] ([Year]).
+Developed by Achmad Rifqi Al Fatih, XI RPL 1, SMK Taruna Bhakti (2026).
 
 ## Status
 
