@@ -1,0 +1,509 @@
+# PANDUAN CEPAT — ASAS Proxmox LXC "Kopi Nusantara"
+
+> **PENTING:** soal wajib tema **Kopi Nusantara** dan database `db_kopi_[nama]`.
+> Jangan ganti ke parfum LV sebelum semua poin aman — rubrik menilai katalog kopi.
+>
+> Ganti variabel di Bagian 0 dulu. Command dijalankan di **shell Proxmox host**
+> kecuali ada tanda `[CT-DB]` atau `[CT-WEB]`.
+>
+> **Jangan pernah** `iptables -F`, `pct stop` CT manajemen, atau mengubah `vmbr0`.
+
+---
+
+## 0. Variabel
+
+```bash
+NAMA=ganja
+NAMA_LENGKAP="Ganja Pratama"
+KELAS="XI TKJ 1"
+NIS="123456"
+IP_HOST=10.10.10.1
+IP_WEB=10.10.10.2
+IP_DB=10.10.10.3
+LAB_NET=10.10.10.0/24
+BACKUP_STORAGE=local
+```
+
+Cek IP asli:
+
+```bash
+ip -4 a show vmbr1
+pct config 101 | grep net0
+pct config 102 | grep net0
+pvesm status
+```
+
+Kalau IP dari pengawas beda, sesuaikan `IP_HOST`, `IP_WEB`, `IP_DB`, `LAB_NET`.
+`BACKUP_STORAGE` ikut nama storage yang ada di `pvesm status` (biasanya `local`).
+
+---
+
+## 1. Tugas 1 — Dua container Unprivileged (20 poin)
+
+Cek template:
+
+```bash
+pveam update
+pveam available --section system | grep -i ubuntu
+pveam list local
+```
+
+Buat CT-WEB (ID `101`) dan CT-DB (ID `102`). Kalau ID sudah dipakai, ganti angkanya.
+
+```bash
+pct create 101 local:vztmpl/ubuntu-22.04-standard_22.04-1_amd64.tar.zst \
+  --hostname ct-web-$NAMA --unprivileged 1 \
+  --cores 1 --memory 512 --swap 512 \
+  --rootfs local-lvm:4 \
+  --net0 name=eth0,bridge=vmbr1,ip=$IP_WEB/24,gw=$IP_HOST \
+  --password 'Kopi2026' --features nesting=1 \
+  --description "$NAMA_LENGKAP | $KELAS | NIS $NIS"
+
+pct create 102 local:vztmpl/ubuntu-22.04-standard_22.04-1_amd64.tar.zst \
+  --hostname ct-db-$NAMA --unprivileged 1 \
+  --cores 1 --memory 512 --swap 512 \
+  --rootfs local-lvm:4 \
+  --net0 name=eth0,bridge=vmbr1,ip=$IP_DB/24,gw=$IP_HOST \
+  --password 'Kopi2026' --features nesting=1 \
+  --description "$NAMA_LENGKAP | $KELAS | NIS $NIS"
+```
+
+Kalau CT sudah terlanjur dibuat dan Notes kosong:
+
+```bash
+pct set 101 --description "$NAMA_LENGKAP | $KELAS | NIS $NIS"
+pct set 102 --description "$NAMA_LENGKAP | $KELAS | NIS $NIS"
+```
+
+Start + verifikasi:
+
+```bash
+pct start 101
+pct start 102
+pct list
+pct config 101 | grep -E 'hostname|unprivileged|cores|memory|swap|rootfs|net0'
+pct config 102 | grep -E 'hostname|unprivileged|cores|memory|swap|rootfs|net0'
+```
+
+MOTD identitas di kedua CT:
+
+```bash
+for pair in "101:ct-web-$NAMA" "102:ct-db-$NAMA"; do
+  id=${pair%%:*}; host=${pair##*:}
+  cat >/tmp/motd-kopi <<EOF
+=========================================
+  KOPI NUSANTARA
+  $NAMA_LENGKAP - $KELAS - NIS $NIS
+  Container : $host
+=========================================
+EOF
+  pct push $id /tmp/motd-kopi /etc/motd
+done
+```
+
+Bukti ke pengawas: `pct list` (running), `unprivileged: 1`, Notes, dan MOTD
+saat login lewat Console Proxmox (bukan `pct enter`).
+
+---
+
+## 2. Tugas 2 — Networking, isolasi, database (20 poin)
+
+### 2a. Host — NAT + port forward
+
+Cek `vmbr0` dan `vmbr1` dulu:
+
+```bash
+cat /etc/network/interfaces
+ip -4 a show vmbr0
+ip -4 a show vmbr1
+```
+
+Kalau `vmbr1` belum ada (harus dibuat pengawas / sesuai instruksi):
+
+```bash
+cp /etc/network/interfaces /root/interfaces.bak
+cat >>/etc/network/interfaces <<'EOF'
+
+auto vmbr1
+iface vmbr1 inet static
+    address 10.10.10.1/24
+    bridge-ports none
+    bridge-stp off
+    bridge-fd 0
+EOF
+ifreload -a
+```
+
+Aktifkan forwarding + NAT **hanya untuk ct-web**, lalu port forward 8080 → web:80:
+
+```bash
+sysctl -w net.ipv4.ip_forward=1
+echo 'net.ipv4.ip_forward=1' >/etc/sysctl.d/99-kopi.conf
+
+# Internet hanya untuk ct-web
+iptables -t nat -A POSTROUTING -s $IP_WEB/32 -o vmbr0 -j MASQUERADE
+iptables -A FORWARD -i vmbr1 -o vmbr0 -s $IP_WEB/32 -j ACCEPT
+iptables -A FORWARD -i vmbr0 -o vmbr1 -d $IP_WEB/32 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+
+# Port forward 8080 -> ct-web:80
+iptables -t nat -A PREROUTING -i vmbr0 -p tcp --dport 8080 -j DNAT --to-destination $IP_WEB:80
+iptables -A FORWARD -i vmbr0 -o vmbr1 -p tcp -d $IP_WEB --dport 80 -j ACCEPT
+
+# Samarkan source jadi gateway, supaya UFW ct-web cukup izinkan dari host
+iptables -t nat -A POSTROUTING -o vmbr1 -d $IP_WEB/32 -p tcp --dport 80 -j SNAT --to-source $IP_HOST
+
+# Simpan aturan
+echo iptables-persistent iptables-persistent/autosave_v4 boolean true | debconf-set-selections
+echo iptables-persistent iptables-persistent/autosave_v6 boolean true | debconf-set-selections
+apt-get install -y iptables-persistent
+netfilter-persistent save
+```
+
+Cek:
+
+```bash
+iptables -t nat -L POSTROUTING -n -v
+iptables -t nat -L PREROUTING -n -v
+iptables -L FORWARD -n -v
+```
+
+**CT-DB tidak diberi NAT** — itu inti isolasinya.
+
+### 2b. CT-DB — MariaDB + database
+
+`[CT-DB]`
+
+```bash
+systemctl enable --now mariadb
+sed -i 's/^bind-address.*/bind-address = 0.0.0.0/' /etc/mysql/mariadb.conf.d/50-server.cnf
+grep -q '^bind-address' /etc/mysql/mariadb.conf.d/50-server.cnf || \
+  echo 'bind-address = 0.0.0.0' >> /etc/mysql/mariadb.conf.d/50-server.cnf
+systemctl restart mariadb
+ss -tlnp | grep 3306
+```
+
+Set variabel (sesuaikan nama + IP web):
+
+```bash
+NAMA=ganja
+NAMA_LENGKAP="Ganja Pratama"
+KELAS="XI TKJ 1"
+NIS="123456"
+IP_WEB=10.10.10.2
+IP_DB=$(ip -4 -o addr show eth0 | awk '{print $4}' | cut -d/ -f1)
+```
+
+Buat database, 2 tabel, 5 produk, user terbatas:
+
+```bash
+mysql <<SQL
+CREATE DATABASE IF NOT EXISTS db_kopi_$NAMA CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE db_kopi_$NAMA;
+
+CREATE TABLE IF NOT EXISTS produk (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nama VARCHAR(100) NOT NULL,
+  daerah VARCHAR(100) NOT NULL,
+  harga INT NOT NULL,
+  stok INT NOT NULL,
+  cita_rasa VARCHAR(255) NOT NULL
+);
+
+INSERT IGNORE INTO produk (id,nama,daerah,harga,stok,cita_rasa) VALUES
+(1,'Kopi Gayo','Aceh',85000,20,'Floral, earthy, body sedang'),
+(2,'Kopi Toraja','Sulawesi Selatan',90000,15,'Cokelat, herbal, keasaman rendah'),
+(3,'Kopi Kintamani','Bali',80000,25,'Jeruk sitrus, segar, medium acid'),
+(4,'Kopi Flores Bajawa','NTT',95000,10,'Kakao, rempah, full body'),
+(5,'Kopi Lampung','Lampung',70000,30,'Robusta pekat, pahit bold');
+
+CREATE TABLE IF NOT EXISTS profil (
+  id INT PRIMARY KEY,
+  nama_lengkap VARCHAR(100) NOT NULL,
+  kelas VARCHAR(50) NOT NULL,
+  nis VARCHAR(20) NOT NULL,
+  hostname VARCHAR(100) NOT NULL,
+  ip_container VARCHAR(45) NOT NULL
+);
+
+REPLACE INTO profil (id,nama_lengkap,kelas,nis,hostname,ip_container)
+VALUES (1,'$NAMA_LENGKAP','$KELAS','$NIS','ct-db-$NAMA','$IP_DB');
+
+CREATE USER IF NOT EXISTS 'kopi_$NAMA'@'$IP_WEB' IDENTIFIED BY 'KopiNusantara2026';
+GRANT SELECT,INSERT,UPDATE,DELETE ON db_kopi_$NAMA.* TO 'kopi_$NAMA'@'$IP_WEB';
+FLUSH PRIVILEGES;
+SQL
+```
+
+Tes:
+
+```bash
+mysql -e "SELECT * FROM db_kopi_$NAMA.produk; SELECT * FROM db_kopi_$NAMA.profil;"
+```
+
+### 2c. CT-WEB — Nginx + koneksi DB
+
+`[CT-WEB]`
+
+```bash
+apt-get update
+apt-get install -y nginx mariadb-client
+```
+
+Tes koneksi DB:
+
+```bash
+mysql -h $IP_DB -u kopi_$NAMA -p'KopiNusantara2026' -e 'SHOW TABLES;' db_kopi_$NAMA
+```
+
+---
+
+## 3. Tugas 3 — Hardening (25 poin)
+
+### 3a. User deploy + SSH key (dari host)
+
+```bash
+[ -f /root/kopi_key ] || ssh-keygen -t ed25519 -N "" -f /root/kopi_key
+PUB=$(cat /root/kopi_key.pub)
+
+for id in 101 102; do
+  pct exec $id -- bash -c "id -u deploy >/dev/null 2>&1 || useradd -m -s /bin/bash deploy; usermod -aG sudo deploy; echo 'deploy:DeployKopi2026' | chpasswd; install -d -m 700 -o deploy -g deploy /home/deploy/.ssh; echo '$PUB' > /home/deploy/.ssh/authorized_keys; chown -R deploy:deploy /home/deploy/.ssh; chmod 700 /home/deploy/.ssh; chmod 600 /home/deploy/.ssh/authorized_keys"
+done
+```
+
+### 3b. SSH key-only
+
+```bash
+cat >/tmp/99-kopi.conf <<'EOF'
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AllowUsers deploy
+EOF
+
+for id in 101 102; do
+  pct push $id /tmp/99-kopi.conf /etc/ssh/sshd_config.d/99-kopi.conf
+  pct exec $id -- systemctl restart ssh
+done
+```
+
+Tes **sebelum** menutup sesi console:
+
+```bash
+ssh -i /root/kopi_key -o StrictHostKeyChecking=no deploy@$IP_WEB 'whoami; hostname'
+ssh -i /root/kopi_key -o StrictHostKeyChecking=no deploy@$IP_DB 'whoami; hostname'
+```
+
+Tes root harus gagal:
+
+```bash
+ssh -o BatchMode=yes root@$IP_WEB true; echo "exit=$?"
+```
+
+### 3c. UFW
+
+```bash
+for id in 101 102; do
+  pct exec $id -- bash -c "apt-get install -y ufw >/dev/null 2>&1 || true"
+done
+
+# CT-WEB: 80 hanya dari gateway host, SSH hanya dari lab
+pct exec 101 -- bash -c "ufw default deny incoming; ufw default allow outgoing; ufw allow from $IP_HOST to any port 80 proto tcp; ufw allow from $LAB_NET to any port 22 proto tcp; ufw --force enable; ufw status verbose"
+
+# CT-DB: 3306 hanya dari IP web, SSH hanya dari lab
+pct exec 102 -- bash -c "ufw default deny incoming; ufw default allow outgoing; ufw allow from $IP_WEB to any port 3306 proto tcp; ufw allow from $LAB_NET to any port 22 proto tcp; ufw --force enable; ufw status verbose"
+```
+
+Kalau UFW error di LXC (nftables), coba:
+
+```bash
+apt-get install -y iptables
+update-alternatives --set iptables /usr/sbin/iptables-legacy
+update-alternatives --set ip6tables /usr/sbin/ip6tables-legacy
+ufw --force enable
+```
+
+Alternatif cepat (bukan UFW, hanya darurat):
+
+```bash
+iptables -A INPUT -i eth0 -p tcp -s $IP_WEB --dport 3306 -j ACCEPT
+iptables -A INPUT -i eth0 -p tcp --dport 3306 -j DROP
+```
+
+### 3d. Verifikasi resource
+
+```bash
+pct config 101 | grep -E 'cores|memory|swap|rootfs'
+pct config 102 | grep -E 'cores|memory|swap|rootfs'
+```
+
+Tunjukkan `cores: 1`, `memory: 512`, `swap: 512`, `rootfs: ... size=4G`.
+
+---
+
+## 4. Tugas 4 — Mount /data, web, backup (20 poin)
+
+### 4a. Mount point 1 GB
+
+Dari host:
+
+```bash
+pct stop 101
+pct set 101 -mp0 local-lvm:1,mp=/data
+pct start 101
+pct config 101 | grep -E 'rootfs|mp0'
+```
+
+Pastikan `rootfs` tetap `size=4G` dan `mp0` `size=1G`.
+
+Di `[CT-WEB]`:
+
+```bash
+df -h /data
+```
+
+### 4b. Nginx document root /data
+
+`[CT-WEB]`
+
+```bash
+sed -i 's|root /var/www/html;|root /data;|' /etc/nginx/sites-available/default
+nginx -t
+systemctl reload nginx
+```
+
+### 4c. Pasang index.html
+
+File HTML ada di Windows:
+`C:\Users\ganja\Downloads\index-kopi.html`
+
+**Cara A — scp ke host lalu pct push (paling rapi):**
+
+Di PowerShell Windows:
+
+```powershell
+scp "C:\Users\ganja\Downloads\index-kopi.html" root@IP_PROXMOX:/root/
+```
+
+Di host:
+
+```bash
+pct push 101 /root/index-kopi.html /data/index.html
+pct exec 101 -- sed -i "s|{{NAMA_LENGKAP}}|$NAMA_LENGKAP|g; s|{{KELAS}}|$KELAS|g; s|{{HOSTNAME}}|ct-web-$NAMA|g; s|{{IP_WEB}}|$IP_WEB|g; s|{{NIS}}|$NIS|g" /data/index.html
+pct exec 101 -- chmod 644 /data/index.html
+pct exec 101 -- chown www-data:www-data /data/index.html
+```
+
+**Cara B — paste lewat console ct-web:**
+
+```bash
+cat > /data/index.html <<'HTMLEOF'
+...paste seluruh isi index-kopi.html di sini...
+HTMLEOF
+
+NAMA=ganja
+NAMA_LENGKAP="Ganja Pratama"
+KELAS="XI TKJ 1"
+NIS="123456"
+IP_WEB=10.10.10.2
+sed -i "s|{{NAMA_LENGKAP}}|$NAMA_LENGKAP|g; s|{{KELAS}}|$KELAS|g; s|{{HOSTNAME}}|ct-web-$NAMA|g; s|{{IP_WEB}}|$IP_WEB|g; s|{{NIS}}|$NIS|g" /data/index.html
+chmod 644 /data/index.html
+chown www-data:www-data /data/index.html
+```
+
+Tes:
+
+```bash
+curl -s http://localhost | head
+curl -s http://$IP_WEB | grep -o '<title>.*</title>'
+```
+
+### 4d. Backup
+
+Dari host:
+
+```bash
+pvesm status
+vzdump 101 --storage $BACKUP_STORAGE --mode snapshot --compress zstd
+pvesm list $BACKUP_STORAGE | grep 101
+```
+
+Kalau `snapshot` tidak didukung:
+
+```bash
+vzdump 101 --storage $BACKUP_STORAGE --mode stop --compress zstd
+```
+
+---
+
+## 5. Tugas 5 — Verifikasi + jawaban lisan (15 poin)
+
+### Uji wajib
+
+1. Dari browser client Windows:
+   `http://IP-PROXMOX:8080` → halaman Kopi Nusantara terbuka.
+2. Dari client:
+   `ping IP_WEB` → gagal / timeout.
+   `Test-NetConnection IP_WEB -Port 3306` → gagal.
+3. Dari ct-web:
+   ```bash
+   mysql -h IP_DB -u kopi_NAMA -p'KopiNusantara2026' -e 'SHOW TABLES; SELECT * FROM produk;' db_kopi_NAMA
+   ```
+   → berhasil.
+4. Dari host, `ufw status verbose` di kedua CT → tunjukkan aturan deny/allow.
+5. `pct config` → tunjukkan resource + mount point.
+6. `pvesm list` → tunjukkan file backup.
+
+### Jawaban lisan singkat
+
+1. **Kenapa DB tidak boleh di vmbr0?**
+   DB menyimpan data sensitif; hanya app server yang boleh akses. Tanpa NAT/port forward,
+   DB tidak punya jalur dari LAN, sehingga mempersempit attack surface (least privilege,
+   defense in depth). Kalau web server compromise, DB tetap tidak langsung terbuka.
+
+2. **Fungsi & keunggulan Unprivileged Container?**
+   UID/GID container dipetakan ke UID host non-root (biasanya 100000+). Root di dalam
+   container bukan root di host. Kalau terjadi escape/kompromi, dampaknya ke host jauh
+   lebih kecil; mengurangi risiko kernel/host takeover.
+
+3. **Kenapa user non-root + SSH key?**
+   Least privilege: admin tidak memakai root untuk kerja sehari-hari. SSH key jauh lebih
+   tahan brute force/password spraying, tidak bisa ditebak, bisa dicabut per key, dan
+   aktivitas per user lebih mudah diaudit. `PermitRootLogin no` menutup target utama.
+
+4. **Kenapa /data dipisah + backup berkala?**
+   Mount point terpisah mencegah log/aplikasi memenuhi rootfs dan merusak sistem; volume
+   bisa di-resize/snapshot tanpa mengganggu OS. Backup berkala melindungi dari salah hapus,
+   ransomware, korupsi, dan kegagalan hardware; restore bisa granular dan cepat.
+
+---
+
+## 6. Kalau error
+
+| Gejala | Cek |
+|---|---|
+| `pct exec` gagal | `pct status 101` — CT harus running |
+| Web 403 | `chmod 755 /data; chmod 644 /data/index.html` |
+| 8080 tidak terbuka | `iptables -t nat -L PREROUTING -n -v`, `sysctl net.ipv4.ip_forward`, Nginx jalan, Proxmox firewall |
+| DB `2003 can't connect` | `ss -tlnp \| grep 3306`, `bind-address`, UFW CT-DB |
+| DB `1130 host not allowed` | Grant user harus `@'IP_WEB'`, cek IP asli ct-web |
+| SSH ditolak | Cek `/etc/ssh/sshd_config.d/99-kopi.conf`, `sshd -t`, `ufw status` |
+| UFW error nftables | Pakai `iptables-legacy` atau rule iptables darurat |
+| Backup gagal snapshot | Pakai `--mode stop` |
+
+**Jangan flush iptables.** Kalau terpaksa mengubah, simpan dulu:
+
+```bash
+iptables-save > /root/iptables-backup-$(date +%F-%H%M).rules
+```
+
+---
+
+## 7. Urutan waktu yang disarankan
+
+1. Tugas 1 — 15 menit
+2. Tugas 2 (host NAT + DB) — 25 menit
+3. Tugas 3 (hardening) — 25 menit
+4. Tugas 4 (mount + web + backup) — 25 menit
+5. Tugas 5 (demo + Q&A) — 20 menit
+6. Buffer — 10 menit
