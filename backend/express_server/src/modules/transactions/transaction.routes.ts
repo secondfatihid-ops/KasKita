@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import { authenticate } from '../../middlewares/auth.middleware.js';
-import { requireCashierOrDeveloper } from '../../middlewares/role.middleware.js';
+import { requireRole } from '../../middlewares/role.middleware.js';
 import { uploadReceipt, verifyReceiptSignature } from '../../middlewares/upload.middleware.js';
 import {
     createTransaction,
@@ -13,7 +13,7 @@ import {
 
 const router = Router();
 
-router.use(authenticate, requireCashierOrDeveloper);
+router.use(authenticate, requireRole('cashier', 'owner'));
 router.get('/', getTransactions);
 router.get('/:id', getTransactionById);
 router.post('/', uploadReceipt, verifyReceiptSignature, createTransaction);

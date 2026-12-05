@@ -23,26 +23,22 @@ test('transaction amount rejects decimals, negative, zero, and overflow', () => 
     for (const amount of ['-1', '0', '12.50', '12345678901']) {
         assert.throws(
             () => parseTransactionInput({ category_id: 1, amount }),
-            /Nominal/
+            /Amount/
         );
     }
 });
 
-test('only developer transaction input can select a target user', () => {
-    assert.deepEqual(
-        parseTransactionInput({ category_id: 1, amount: 25, user_id: 4 }, true).userId,
-        4
-    );
+test('transaction user is always assigned by the authenticated account', () => {
     assert.throws(
         () => parseTransactionInput({ category_id: 1, amount: 25, user_id: 4 }),
-        /hanya dapat ditentukan oleh devloper/
+        /assigned automatically/
     );
 });
 
 test('transaction IDs and date strings are validated', () => {
     assert.throws(
         () => parseTransactionInput({ category_id: '0', amount: '1' }),
-        /Kategori/
+        /Category/
     );
     assert.throws(
         () =>
@@ -51,6 +47,6 @@ test('transaction IDs and date strings are validated', () => {
                 amount: '1',
                 transaction_date: 'not-a-date'
             }),
-        /Tanggal transaksi/
+        /transaction date/i
     );
 });

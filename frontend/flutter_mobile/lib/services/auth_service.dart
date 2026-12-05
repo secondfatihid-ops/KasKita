@@ -15,28 +15,71 @@ class AuthService {
     final path = switch (role) {
       'cashier' => 'auth/login',
       'owner' => 'auth/owner/login',
-      'devloper' => 'auth/devloper/login',
-      _ => throw ArgumentError.value(role, 'role', 'Role login tidak valid.'),
+      _ => throw ArgumentError.value(role, 'role', 'Invalid sign-in role.'),
     };
 
     try {
-      final response = await _apiClient.postJson(
-        path,
-        {'email': email, 'password': password},
-        authenticated: false,
-      );
+      final response = await _apiClient.postJson(path, {
+        'email': email,
+        'password': password,
+      }, authenticated: false);
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (response.statusCode != 200) {
-        return {'success': false, 'message': data['message'] ?? 'Login gagal.'};
+        return {
+          'success': false,
+          'message': data['message'] ?? 'Sign-in failed.',
+        };
       }
 
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('token', data['token'] as String);
-      await prefs.setString('user', jsonEncode(data['data']));
-      return {'success': true, 'message': data['message'] ?? 'Login berhasil'};
+      await _saveSession(data);
+      return {
+        'success': true,
+        'message': data['message'] ?? 'Signed in successfully.',
+      };
     } catch (error) {
-      return {'success': false, 'message': 'Koneksi API gagal: $error'};
+      return {
+        'success': false,
+        'message': 'Could not connect to the API: $error',
+      };
     }
+  }
+
+  Future<Map<String, dynamic>> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final response = await _apiClient.postJson('auth/register', {
+        'name': name,
+        'email': email,
+        'password': password,
+      }, authenticated: false);
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode != 201) {
+        return {
+          'success': false,
+          'message': data['message'] ?? 'Registration failed.',
+        };
+      }
+
+      await _saveSession(data);
+      return {
+        'success': true,
+        'message': data['message'] ?? 'Account created successfully.',
+      };
+    } catch (error) {
+      return {
+        'success': false,
+        'message': 'Could not connect to the API: $error',
+      };
+    }
+  }
+
+  Future<void> _saveSession(Map<String, dynamic> data) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('token', data['token'] as String);
+    await prefs.setString('user', jsonEncode(data['data']));
   }
 
   Future<void> logout() async {

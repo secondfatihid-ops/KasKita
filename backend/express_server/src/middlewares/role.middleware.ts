@@ -3,14 +3,14 @@ import { HttpError } from '../utils/http-error.js';
 
 export const requireRole = (...roles: string[]): RequestHandler => (req, _res, next) => {
     if (!req.user) {
-        next(new HttpError(401, 'Pengguna belum terautentikasi.'));
+        next(new HttpError(401, 'User is not authenticated.'));
         return;
     }
 
     const userRoleName = req.user.role.toLowerCase();
 
     if (!roles.some((role) => role.toLowerCase() === userRoleName)) {
-        next(new HttpError(403, 'Akses tidak diizinkan.'));
+        next(new HttpError(403, 'Access denied.'));
         return;
     }
 
@@ -18,5 +18,3 @@ export const requireRole = (...roles: string[]): RequestHandler => (req, _res, n
 };
 
 export const requireOwner = requireRole('owner');
-export const requireOwnerOrDeveloper = requireRole('owner', 'devloper');
-export const requireCashierOrDeveloper = requireRole('cashier', 'devloper');

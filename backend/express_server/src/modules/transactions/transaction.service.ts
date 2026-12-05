@@ -6,7 +6,6 @@ import { HttpError } from '../../utils/http-error.js';
 
 export interface TransactionActor {
     id: number;
-    role: string;
 }
 
 export class TransactionService {
@@ -33,11 +32,7 @@ export class TransactionService {
         }
 
         try {
-            const userId =
-                actor.role.toLowerCase() === 'devloper' && input.userId
-                    ? input.userId
-                    : actor.id;
-            return await this.transactionRepository.create(userId, input, receiptRecord);
+            return await this.transactionRepository.create(actor.id, input, receiptRecord);
         } catch (error) {
             if (uploaded) {
                 await this.cleanupFailedUpload(uploaded.publicId);
@@ -54,7 +49,7 @@ export class TransactionService {
     ) {
         const existing = await this.transactionRepository.findById(id, actor);
         if (!existing) {
-            throw new HttpError(404, 'Transaksi tidak ditemukan.');
+            throw new HttpError(404, 'Transaction not found.');
         }
 
         let uploaded: UploadedReceiptResult | undefined;

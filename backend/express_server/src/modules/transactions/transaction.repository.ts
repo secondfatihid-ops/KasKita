@@ -21,13 +21,11 @@ const transactionInclude = {
 
 export interface TransactionActor {
     id: number;
-    role: string;
 }
 
 export const transactionAccessFilter = (
     actor: TransactionActor
-): Prisma.TransactionWhereInput =>
-    actor.role.toLowerCase() === 'devloper' ? {} : { userId: actor.id };
+): Prisma.TransactionWhereInput => ({ userId: actor.id });
 
 export class TransactionRepository {
     constructor(private readonly receiptRepository = new ReceiptRepository()) {}
@@ -91,7 +89,7 @@ export class TransactionRepository {
             });
 
             if (!existing) {
-                throw new HttpError(404, 'Transaksi tidak ditemukan.');
+                throw new HttpError(404, 'Transaction not found.');
             }
 
             await client.transaction.update({
@@ -127,7 +125,7 @@ export class TransactionRepository {
             });
 
             if (!transaction) {
-                throw new HttpError(404, 'Transaksi tidak ditemukan.');
+                throw new HttpError(404, 'Transaction not found.');
             }
 
             await client.receipt.deleteMany({ where: { transactionId: id } });

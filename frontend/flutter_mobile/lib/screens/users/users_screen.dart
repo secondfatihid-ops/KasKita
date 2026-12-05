@@ -35,133 +35,105 @@ class _UsersScreenState extends State<UsersScreen> {
     var nameValue = user?.name ?? '';
     var emailValue = user?.email ?? '';
     var passwordValue = '';
-    final isDeveloper =
-        context.read<AuthController>().currentUser?.role?.toLowerCase() ==
-        'devloper';
-    var role = user?.role ?? 'cashier';
+    const role = 'cashier';
     final formKey = GlobalKey<FormState>();
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(user == null ? 'Tambah pengguna' : 'Edit pengguna'),
-          content: SizedBox(
-            width: 420,
-            child: Form(
-              key: formKey,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextFormField(
-                      initialValue: user?.name ?? '',
-                      decoration: const InputDecoration(labelText: 'Nama'),
-                      onSaved: (value) => nameValue = value?.trim() ?? '',
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Nama wajib diisi.'
-                          : null,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(user == null ? 'Tambah pengguna' : 'Edit pengguna'),
+        content: SizedBox(
+          width: 420,
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    initialValue: user?.name ?? '',
+                    decoration: const InputDecoration(labelText: 'Nama'),
+                    onSaved: (value) => nameValue = value?.trim() ?? '',
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Nama wajib diisi.'
+                        : null,
+                  ),
+                  TextFormField(
+                    initialValue: user?.email ?? '',
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                    onSaved: (value) => emailValue = value?.trim() ?? '',
+                    validator: (value) =>
+                        value == null ||
+                            !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                .hasMatch(value.trim())
+                        ? 'Masukkan email yang valid.'
+                        : null,
+                  ),
+                  const InputDecorator(
+                    decoration: InputDecoration(labelText: 'Peran'),
+                    child: Text('Kasir'),
+                  ),
+                  TextFormField(
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: user == null
+                          ? 'Password (min. 8 karakter)'
+                          : 'Password baru (opsional)',
                     ),
-                    TextFormField(
-                      initialValue: user?.email ?? '',
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(labelText: 'Email'),
-                      onSaved: (value) => emailValue = value?.trim() ?? '',
-                      validator: (value) =>
-                          value == null ||
-                              !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                                  .hasMatch(value.trim())
-                          ? 'Masukkan email yang valid.'
-                          : null,
-                    ),
-                    isDeveloper
-                        ? DropdownButtonFormField<String>(
-                            initialValue: role == 'owner' ? 'owner' : 'cashier',
-                            decoration: const InputDecoration(
-                              labelText: 'Peran',
-                            ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: 'cashier',
-                                child: Text('Kasir'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'owner',
-                                child: Text('Owner'),
-                              ),
-                            ],
-                            onChanged: (value) {
-                              if (value != null) {
-                                setDialogState(() => role = value);
-                              }
-                            },
-                          )
-                        : const InputDecorator(
-                            decoration: InputDecoration(labelText: 'Peran'),
-                            child: Text('Kasir'),
-                          ),
-                    TextFormField(
-                      obscureText: true,
-                      decoration: InputDecoration(
-                        labelText: user == null
-                            ? 'Password (min. 8 karakter)'
-                            : 'Password baru (opsional)',
-                      ),
-                      onSaved: (value) => passwordValue = value ?? '',
-                      validator: (value) {
-                        if (user == null && (value?.length ?? 0) < 8) {
-                          return 'Password minimal 8 karakter.';
-                        }
-                        if (value != null &&
-                            value.isNotEmpty &&
-                            value.length < 8) {
-                          return 'Password minimal 8 karakter.';
-                        }
-                        return null;
-                      },
-                    ),
-                  ],
-                ),
+                    onSaved: (value) => passwordValue = value ?? '',
+                    validator: (value) {
+                      if (user == null && (value?.length ?? 0) < 8) {
+                        return 'Password minimal 8 karakter.';
+                      }
+                      if (value != null &&
+                          value.isNotEmpty &&
+                          value.length < 8) {
+                        return 'Password minimal 8 karakter.';
+                      }
+                      return null;
+                    },
+                  ),
+                ],
               ),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                formKey.currentState!.save();
-                try {
-                  final message = user == null
-                      ? await _service.createUser(
-                          name: nameValue,
-                          email: emailValue,
-                          password: passwordValue,
-                          role: role,
-                        )
-                      : await _service.updateUser(
-                          user.id,
-                          name: nameValue,
-                          email: emailValue,
-                          role: role,
-                          password: passwordValue,
-                        );
-                  if (dialogContext.mounted) {
-                    Navigator.pop(dialogContext, true);
-                  }
-                  if (mounted) _showMessage(message);
-                } catch (error) {
-                  if (mounted) _showMessage(error.toString(), isError: true);
-                }
-              },
-              child: const Text('Simpan'),
-            ),
-          ],
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              if (!formKey.currentState!.validate()) return;
+              formKey.currentState!.save();
+              try {
+                final message = user == null
+                    ? await _service.createUser(
+                        name: nameValue,
+                        email: emailValue,
+                        password: passwordValue,
+                        role: role,
+                      )
+                    : await _service.updateUser(
+                        user.id,
+                        name: nameValue,
+                        email: emailValue,
+                        role: role,
+                        password: passwordValue,
+                      );
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext, true);
+                }
+                if (mounted) _showMessage(message);
+              } catch (error) {
+                if (mounted) _showMessage(error.toString(), isError: true);
+              }
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
       ),
     );
 
@@ -252,7 +224,6 @@ class _UsersScreenState extends State<UsersScreen> {
                       '${user.email} · ${user.role == 'owner' ? 'Owner' : 'Kasir'}',
                     ),
                     trailing: PopupMenuButton<String>(
-                      enabled: user.role?.toLowerCase() != 'devloper',
                       onSelected: (action) {
                         if (action == 'edit') _editUser(user);
                         if (action == 'delete') _deleteUser(user);

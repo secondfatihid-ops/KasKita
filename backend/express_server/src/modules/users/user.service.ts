@@ -8,17 +8,17 @@ import { HttpError } from '../../utils/http-error.js';
 export class UserService {
     constructor(private readonly userRepository = new UserRepository()) {}
 
-    getAll(actorRole: string) {
-        return this.userRepository.findAll(actorRole);
+    getAll() {
+        return this.userRepository.findAll();
     }
 
-    getById(id: number, actorRole: string) {
-        return this.userRepository.findById(id, actorRole);
+    getById(id: number) {
+        return this.userRepository.findById(id);
     }
 
     async create(input: CreateUserInput, actorRole: string) {
         if (actorRole.toLowerCase() === 'owner' && input.role !== 'cashier') {
-            throw new HttpError(403, 'Owner hanya dapat membuat akun cashier.');
+            throw new HttpError(403, 'Owners can only create cashier accounts.');
         }
 
         const password = await bcrypt.hash(input.password, 12);

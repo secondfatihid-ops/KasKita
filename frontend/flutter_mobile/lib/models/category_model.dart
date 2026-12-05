@@ -25,10 +25,21 @@ class CategoryModel {
       id: (json['id'] as num?)?.toInt() ?? 0,
       name: json['name']?.toString() ?? '',
       typeId: (json['typeId'] as num?)?.toInt() ?? transactionTypeId ?? 0,
-      type: type?.toLowerCase() ?? 'income',
+      type: _normalizeType(type),
       createdAt:
           json['createdAt']?.toString() ?? json['created_at']?.toString(),
     );
+  }
+
+  static String _normalizeType(String? value) {
+    final normalized = value?.trim().toLowerCase() ?? '';
+    if (normalized.contains('expense') || normalized.contains('pengeluaran')) {
+      return 'expense';
+    }
+    if (normalized.contains('income') || normalized.contains('pemasukan')) {
+      return 'income';
+    }
+    return normalized.isEmpty ? 'income' : normalized;
   }
 
   Map<String, dynamic> toJson() {

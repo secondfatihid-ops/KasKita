@@ -1,2 +1,10 @@
-Bikin desain sesimple mungking yang gampang buat di-slicing ke wireframe Figma!!!
-Pastikan semua fitur pada backend berjalan lancar di frontend!!
+# Frontend Instructions
+
+## Architecture
+- Follow the existing Flutter project structure.
+- Separate UI, state management, and data access.
+
+## Guidelines
+- Use reusable widgets.
+- Keep business logic outside UI widgets.
+- Follow existing naming conventions.

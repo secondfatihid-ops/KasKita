@@ -19,24 +19,19 @@ const publicUserSelect = {
 } satisfies Prisma.UserSelect;
 
 export class UserRepository {
-    findAll(actorRole: string) {
+    findAll() {
         return prisma.user.findMany({
-            where:
-                actorRole.toLowerCase() === 'devloper'
-                    ? undefined
-                    : { role: { name: 'cashier' } },
+            where: { role: { name: 'cashier' } },
             select: publicUserSelect,
             orderBy: { id: 'asc' }
         });
     }
 
-    findById(id: number, actorRole: string) {
+    findById(id: number) {
         return prisma.user.findUnique({
             where: {
                 id,
-                ...(actorRole.toLowerCase() === 'devloper'
-                    ? {}
-                    : { role: { name: 'cashier' } })
+                role: { name: 'cashier' }
             },
             select: publicUserSelect
         });
@@ -88,18 +83,15 @@ export class UserRepository {
                 include: { role: true }
             });
             if (!existing) {
-                throw new HttpError(404, 'Pengguna tidak ditemukan.');
+                throw new HttpError(404, 'User not found.');
             }
 
-            if (existing.role.name.toLowerCase() === 'devloper') {
-                throw new HttpError(403, 'Akun devloper hanya dapat dikelola langsung di database.');
-            }
             if (
                 actorRole.toLowerCase() === 'owner' &&
                 (existing.role.name.toLowerCase() !== 'cashier' ||
                     (nextRole && nextRole !== 'cashier'))
             ) {
-                throw new HttpError(403, 'Owner hanya dapat mengelola akun cashier.');
+                throw new HttpError(403, 'Owners can only manage cashier accounts.');
             }
 
             if (existing.role.name === 'owner' && nextRole && nextRole !== 'owner') {
@@ -107,7 +99,7 @@ export class UserRepository {
                     where: { role: { name: 'owner' } }
                 });
                 if (ownerCount <= 1) {
-                    throw new HttpError(409, 'Setidaknya harus ada satu akun owner.');
+                    throw new HttpError(409, 'At least one owner account must remain.');
                 }
             }
 
@@ -121,7 +113,7 @@ export class UserRepository {
 
     async delete(id: number, actorId: number, actorRole: string) {
         if (id === actorId) {
-            throw new HttpError(409, 'Akun yang sedang digunakan tidak dapat dihapus.');
+            throw new HttpError(409, 'You cannot delete the account you are currently using.');
         }
 
         return prisma.$transaction(async (transaction) => {
@@ -130,17 +122,14 @@ export class UserRepository {
                 include: { role: true }
             });
             if (!existing) {
-                throw new HttpError(404, 'Pengguna tidak ditemukan.');
+                throw new HttpError(404, 'User not found.');
             }
 
-            if (existing.role.name.toLowerCase() === 'devloper') {
-                throw new HttpError(403, 'Akun devloper hanya dapat dikelola langsung di database.');
-            }
             if (
                 actorRole.toLowerCase() === 'owner' &&
                 existing.role.name.toLowerCase() !== 'cashier'
             ) {
-                throw new HttpError(403, 'Owner hanya dapat mengelola akun cashier.');
+                throw new HttpError(403, 'Owners can only manage cashier accounts.');
             }
 
             if (existing.role.name === 'owner') {
@@ -148,7 +137,7 @@ export class UserRepository {
                     where: { role: { name: 'owner' } }
                 });
                 if (ownerCount <= 1) {
-                    throw new HttpError(409, 'Setidaknya harus ada satu akun owner.');
+                    throw new HttpError(409, 'At least one owner account must remain.');
                 }
             }
 

@@ -1,9 +1,11 @@
 import app from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { env } from './config/env.js';
+import { categoryService } from './modules/categories/category.service.js';
 
 const startServer = async (): Promise<void> => {
     await connectDatabase();
+    await categoryService.ensureDefaultTypes();
     const server = app.listen(env.port, env.ip, () => {
         console.log(`KasKita API listening on ${env.ip}:${env.port}`);
     });

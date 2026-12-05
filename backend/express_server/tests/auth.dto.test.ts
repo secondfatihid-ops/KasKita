@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parseLogin } from '../src/modules/auth/auth.dto.js';
+import { parseLogin, parseRegister } from '../src/modules/auth/auth.dto.js';
 
 test('login rejects passwords exceeding bcrypt byte limit', () => {
     assert.throws(
@@ -10,7 +10,7 @@ test('login rejects passwords exceeding bcrypt byte limit', () => {
                 email: 'cashier@example.com',
                 password: 'a'.repeat(73)
             }),
-        /maksimal 72 byte/
+        /no more than 72 bytes/
     );
 });
 
@@ -19,4 +19,23 @@ test('login normalizes email while accepting existing shorter passwords', () => 
         email: 'owner@example.com',
         password: 'oldpass'
     });
+});
+
+test('registration validates name, email, and a strong password', () => {
+    assert.deepEqual(
+        parseRegister({
+            name: '  New Cashier ',
+            email: ' NEW@EXAMPLE.COM ',
+            password: 'secure-password'
+        }),
+        {
+            name: 'New Cashier',
+            email: 'new@example.com',
+            password: 'secure-password'
+        }
+    );
+    assert.throws(
+        () => parseRegister({ name: 'New Cashier', email: 'new@example.com', password: 'short' }),
+        /at least 8 characters/
+    );
 });

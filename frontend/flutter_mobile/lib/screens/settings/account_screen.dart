@@ -56,10 +56,9 @@ class _AccountScreenState extends State<AccountScreen> {
   Widget build(BuildContext context) {
     final user = context.watch<AuthController>().currentUser;
     final role = user?.role?.toLowerCase();
-    final canManageUsers = role == 'owner' || role == 'devloper';
+    final canManageUsers = role == 'owner';
     final roleLabel = switch (role) {
       'owner' => 'Owner',
-      'devloper' => 'Devloper',
       _ => 'Kasir',
     };
 
@@ -72,9 +71,7 @@ class _AccountScreenState extends State<AccountScreen> {
             child: ListTile(
               leading: const CircleAvatar(child: Icon(Icons.person_outline)),
               title: Text(user?.name ?? 'Pengguna'),
-              subtitle: Text(
-                '${user?.email ?? ''}\n$roleLabel',
-              ),
+              subtitle: Text('${user?.email ?? ''}\n$roleLabel'),
               isThreeLine: true,
             ),
           ),

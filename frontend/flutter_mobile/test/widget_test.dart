@@ -4,6 +4,9 @@ import 'package:flutter_mobile/models/user_model.dart';
 import 'package:flutter_mobile/controllers/category_controller.dart';
 import 'package:flutter_mobile/controllers/auth_controller.dart';
 import 'package:flutter_mobile/screens/categories/category_form_screen.dart';
+import 'package:flutter_mobile/screens/transactions/transaction_form_screen.dart';
+import 'package:flutter_mobile/controllers/transaction_controller.dart';
+import 'package:flutter_mobile/screens/auth/register_screen.dart';
 import 'package:flutter_mobile/screens/users/users_screen.dart';
 import 'package:flutter_mobile/services/category_service.dart';
 import 'package:flutter_mobile/services/user_service.dart';
@@ -27,10 +30,30 @@ void main() {
 
     expect(find.text('KasKita'), findsOneWidget);
     expect(find.text('Login'), findsOneWidget);
-    expect(find.text('Devloper'), findsOneWidget);
-    expect(find.text('Daftar di sini'), findsNothing);
+    expect(find.text('Owner'), findsOneWidget);
+    expect(find.text('Kasir'), findsOneWidget);
+    expect(find.text('Devloper'), findsNothing);
+    expect(find.text('Belum punya akun? Daftar'), findsOneWidget);
     final exception = tester.takeException();
     expect(exception, isNull, reason: exception?.toString());
+  });
+
+  testWidgets('login screen opens the cashier registration form', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MyApp(isLoggedIn: false));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Belum punya akun? Daftar'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    expect(
+      find.text('Akun baru akan terdaftar sebagai kasir.'),
+      findsOneWidget,
+    );
+    expect(find.text('Konfirmasi password'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('dashboard cards fit on a narrow phone viewport', (tester) async {
@@ -158,6 +181,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('expense transaction form shows localized expense categories', (
+    tester,
+  ) async {
+    final controller = CategoryController(
+      categoryService: _FakeCategoryService(
+        const [],
+        categories: [
+          CategoryModel.fromJson({
+            'id': 1,
+            'name': 'Iuran Bulanan',
+            'typeId': 2,
+            'transactionType': {'id': 2, 'name': ' Pengeluaran '},
+          }),
+        ],
+      ),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: controller),
+          ChangeNotifierProvider(create: (_) => TransactionController()),
+        ],
+        child: const MaterialApp(home: TransactionFormScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Iuran Bulanan'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('owner can add a cashier without a dialog lifecycle error', (
     tester,
   ) async {
@@ -231,12 +289,16 @@ void main() {
 }
 
 class _FakeCategoryService extends CategoryService {
-  _FakeCategoryService(this.types);
+  _FakeCategoryService(this.types, {this.categories = const []});
 
   final List<CategoryTypeModel> types;
+  final List<CategoryModel> categories;
 
   @override
   Future<List<CategoryTypeModel>> getCategoryTypes() async => types;
+
+  @override
+  Future<List<CategoryModel>> getCategories() async => categories;
 }
 
 class _FakeUserService extends UserService {
@@ -253,12 +315,7 @@ class _FakeUserService extends UserService {
     required String role,
   }) async {
     users.add(
-      UserModel(
-        id: users.length + 1,
-        name: name,
-        email: email,
-        role: role,
-      ),
+      UserModel(id: users.length + 1, name: name, email: email, role: role),
     );
     return 'Pengguna berhasil dibuat.';
   }

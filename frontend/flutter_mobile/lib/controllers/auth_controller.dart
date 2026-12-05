@@ -31,13 +31,31 @@ class AuthController extends ChangeNotifier {
     String password,
     Function(String) onError, {
     required String role,
-  }) async {
+  }) => _runAuthentication(
+    () => _authService.login(email, password, role: role),
+    onError,
+  );
+
+  Future<bool> register({
+    required String name,
+    required String email,
+    required String password,
+    required Function(String) onError,
+  }) => _runAuthentication(
+    () => _authService.register(name: name, email: email, password: password),
+    onError,
+  );
+
+  Future<bool> _runAuthentication(
+    Future<Map<String, dynamic>> Function() request,
+    Function(String) onError,
+  ) async {
     _isLoading = true;
     notifyListeners();
 
     late final Map<String, dynamic> result;
     try {
-      result = await _authService.login(email, password, role: role);
+      result = await request();
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -54,7 +72,7 @@ class AuthController extends ChangeNotifier {
       }
       return true;
     }
-    onError(result['message']?.toString() ?? 'Login gagal.');
+    onError(result['message']?.toString() ?? 'Authentication failed.');
     return false;
   }
 

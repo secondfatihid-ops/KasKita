@@ -31,7 +31,7 @@ const serializeTransaction = (transaction: Awaited<ReturnType<typeof transaction
 
 const requireActor = (req: Parameters<RequestHandler>[0]) => {
     if (!req.user) {
-        throw new HttpError(401, 'Pengguna belum terautentikasi.');
+        throw new HttpError(401, 'User is not authenticated.');
     }
 
     return req.user;
@@ -42,7 +42,7 @@ export const getTransactions: RequestHandler = async (req, res) => {
     sendSuccess(
         res,
         200,
-        'Berhasil mengambil data transaksi.',
+        'Transactions retrieved successfully.',
         transactions.map(serializeTransaction)
     );
 };
@@ -54,20 +54,20 @@ export const getTransactionById: RequestHandler = async (req, res) => {
     );
 
     if (!transaction) {
-        throw new HttpError(404, 'Transaksi tidak ditemukan.');
+        throw new HttpError(404, 'Transaction not found.');
     }
 
-    sendSuccess(res, 200, 'Berhasil mengambil data transaksi.', serializeTransaction(transaction));
+    sendSuccess(res, 200, 'Transaction retrieved successfully.', serializeTransaction(transaction));
 };
 
 export const createTransaction: RequestHandler = async (req, res) => {
     const actor = requireActor(req);
     const transaction = await transactionService.create(
         actor,
-        parseTransactionInput(req.body, actor.role.toLowerCase() === 'devloper'),
+        parseTransactionInput(req.body),
         req.file?.buffer
     );
-    sendSuccess(res, 201, 'Transaksi berhasil dicatat.', serializeTransaction(transaction));
+    sendSuccess(res, 201, 'Transaction created successfully.', serializeTransaction(transaction));
 };
 
 export const updateTransaction: RequestHandler = async (req, res) => {
@@ -77,7 +77,7 @@ export const updateTransaction: RequestHandler = async (req, res) => {
         parseTransactionInput(req.body),
         req.file?.buffer
     );
-    sendSuccess(res, 200, 'Transaksi berhasil diperbarui.', serializeTransaction(transaction));
+    sendSuccess(res, 200, 'Transaction updated successfully.', serializeTransaction(transaction));
 };
 
 export const deleteTransaction: RequestHandler = async (req, res) => {
@@ -85,7 +85,7 @@ export const deleteTransaction: RequestHandler = async (req, res) => {
     sendSuccess(
         res,
         200,
-        'Transaksi berhasil dihapus.',
+        'Transaction deleted successfully.',
         { cleanup_warning: result.cleanupWarning }
     );
 };

@@ -20,8 +20,8 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
             success: false,
             message:
                 statusCode === 413
-                    ? 'Ukuran receipt maksimal 2 MB.'
-                    : 'Upload receipt tidak valid.'
+                    ? 'Receipt size must not exceed 2 MB.'
+                    : 'Invalid receipt upload.'
         });
         return;
     }
@@ -37,29 +37,29 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
         const statusCode = error.status;
         const message =
             statusCode === 413
-                ? 'Ukuran request terlalu besar.'
+                ? 'Request size is too large.'
                 : statusCode === 400
-                  ? 'Request tidak valid.'
-                  : 'Request ditolak.';
+                  ? 'Invalid request.'
+                  : 'Request rejected.';
         res.status(statusCode).json({ success: false, message });
         return;
     }
 
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2002') {
-            res.status(409).json({ success: false, message: 'Data dengan nilai tersebut sudah ada.' });
+            res.status(409).json({ success: false, message: 'A record with that value already exists.' });
             return;
         }
 
         if (error.code === 'P2025') {
-            res.status(404).json({ success: false, message: 'Data tidak ditemukan.' });
+            res.status(404).json({ success: false, message: 'Record not found.' });
             return;
         }
 
         if (error.code === 'P2003') {
             res.status(409).json({
                 success: false,
-                message: 'Data masih digunakan oleh catatan lain dan tidak dapat dihapus.'
+                message: 'This record is still in use and cannot be deleted.'
             });
             return;
         }
@@ -67,7 +67,7 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
         if (error.code === 'P2034') {
             res.status(409).json({
                 success: false,
-                message: 'Data berubah bersamaan. Silakan coba kembali.'
+                message: 'This record changed concurrently. Please try again.'
             });
             return;
         }
@@ -76,6 +76,6 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     console.error('Unhandled API error:', error);
     res.status(500).json({
         success: false,
-        message: 'Terjadi kesalahan pada server.'
+        message: 'An internal server error occurred.'
     });
 };

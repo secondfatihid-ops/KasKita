@@ -8,7 +8,7 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
         const match = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '');
         const token = match?.[1];
         if (!token) {
-            throw new HttpError(401, 'Token autentikasi diperlukan.');
+            throw new HttpError(401, 'An authentication token is required.');
         }
 
         req.user = await authService.authenticate(token);

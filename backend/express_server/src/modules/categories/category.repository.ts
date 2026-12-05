@@ -15,15 +15,17 @@ const categorySelect = {
 } satisfies Prisma.CategorySelect;
 
 export class CategoryRepository {
-    async findTypes() {
-        await prisma.transactionType.createMany({
+    ensureDefaultTypes() {
+        return prisma.transactionType.createMany({
             data: [
-                { name: 'income', description: 'Pemasukan' },
-                { name: 'expense', description: 'Pengeluaran' }
+                { name: 'income', description: 'Income' },
+                { name: 'expense', description: 'Expense' }
             ],
             skipDuplicates: true
         });
+    }
 
+    findTypes() {
         return prisma.transactionType.findMany({
             where: { name: { in: ['income', 'expense'] } },
             select: { id: true, name: true, description: true },

@@ -8,42 +8,42 @@ import { sendSuccess } from '../../utils/response.js';
 
 export const getUsers: RequestHandler = async (req, res) => {
     if (!req.user) {
-        throw new HttpError(401, 'Pengguna belum terautentikasi.');
+        throw new HttpError(401, 'User is not authenticated.');
     }
 
     sendSuccess(
         res,
         200,
-        'Berhasil mengambil data pengguna.',
-        await userService.getAll(req.user.role)
+        'Users retrieved successfully.',
+        await userService.getAll()
     );
 };
 
 export const getUser: RequestHandler = async (req, res) => {
     if (!req.user) {
-        throw new HttpError(401, 'Pengguna belum terautentikasi.');
+        throw new HttpError(401, 'User is not authenticated.');
     }
 
-    const user = await userService.getById(parseId(req.params.id), req.user.role);
+    const user = await userService.getById(parseId(req.params.id));
     if (!user) {
-        throw new HttpError(404, 'Pengguna tidak ditemukan.');
+        throw new HttpError(404, 'User not found.');
     }
 
-    sendSuccess(res, 200, 'Berhasil mengambil data pengguna.', user);
+    sendSuccess(res, 200, 'User retrieved successfully.', user);
 };
 
 export const createUser: RequestHandler = async (req, res) => {
     if (!req.user) {
-        throw new HttpError(401, 'Pengguna belum terautentikasi.');
+        throw new HttpError(401, 'User is not authenticated.');
     }
 
     const user = await userService.create(parseCreateUser(req.body), req.user.role);
-    sendSuccess(res, 201, 'Pengguna berhasil dibuat.', user);
+    sendSuccess(res, 201, 'User created successfully.', user);
 };
 
 export const updateUser: RequestHandler = async (req, res) => {
     if (!req.user) {
-        throw new HttpError(401, 'Pengguna belum terautentikasi.');
+        throw new HttpError(401, 'User is not authenticated.');
     }
 
     const user = await userService.update(
@@ -51,12 +51,12 @@ export const updateUser: RequestHandler = async (req, res) => {
         parseUpdateUser(req.body),
         req.user.role
     );
-    sendSuccess(res, 200, 'Pengguna berhasil diperbarui.', user);
+    sendSuccess(res, 200, 'User updated successfully.', user);
 };
 
 export const deleteUser: RequestHandler = async (req, res) => {
     if (!req.user) {
-        throw new HttpError(401, 'Pengguna belum terautentikasi.');
+        throw new HttpError(401, 'User is not authenticated.');
     }
 
     const user = await userService.delete(
@@ -64,5 +64,5 @@ export const deleteUser: RequestHandler = async (req, res) => {
         req.user.id,
         req.user.role
     );
-    sendSuccess(res, 200, 'Pengguna berhasil dihapus.', user);
+    sendSuccess(res, 200, 'User deleted successfully.', user);
 };

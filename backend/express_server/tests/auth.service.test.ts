@@ -18,7 +18,7 @@ const credentials = {
     password: 'correct-password'
 };
 
-const createAuthService = async (roleName: 'owner' | 'cashier' | 'Devloper') => {
+const createAuthService = async (roleName: 'owner' | 'cashier') => {
     const user: Prisma.UserGetPayload<{ include: { role: true } }> = {
         id: 1,
         name: 'Test User',
@@ -41,6 +41,16 @@ const createAuthService = async (roleName: 'owner' | 'cashier' | 'Devloper') => 
             name: user.name,
             email: user.email,
             role: user.role.name
+        }),
+        createCashier: async (input: {
+            name: string;
+            email: string;
+            password: string;
+        }) => ({
+            id: user.id,
+            name: input.name,
+            email: input.email,
+            role: { name: 'cashier' }
         })
     };
     const tokenService: JwtService = {
@@ -75,19 +85,36 @@ test('shared login accepts cashier accounts', async () => {
     assert.equal(result.user.role, 'cashier');
 });
 
-test('developer login accepts the database-only Devloper role', async () => {
-    const authService = await createAuthService('Devloper');
-    const result = await authService.loginDeveloper(credentials);
-
-    assert.equal(result.user.role, 'Devloper');
-    assert.equal(result.token, 'test-token');
-});
-
-test('developer login rejects accounts with other roles', async () => {
-    const authService = await createAuthService('cashier');
-
-    await assert.rejects(
-        authService.loginDeveloper(credentials),
-        (error: unknown) => error instanceof HttpError && error.statusCode === 401
+test('registration hashes the password and creates a cashier session', async () => {
+    let storedPassword = '';
+    const authService = new AuthService(
+        {
+            findByEmail: async () => null,
+            findById: async () => null,
+            createCashier: async (input) => {
+                storedPassword = input.password;
+                return {
+                    id: 2,
+                    name: input.name,
+                    email: input.email,
+                    role: { name: 'cashier' }
+                };
+            }
+        },
+        {
+            generateToken: () => 'registered-token',
+            verifyToken: () => 2
+        }
     );
+
+    const result = await authService.register({
+        name: 'New Cashier',
+        email: 'new@example.com',
+        password: 'secure-password'
+    });
+
+    assert.equal(result.token, 'registered-token');
+    assert.equal(result.user.role, 'cashier');
+    assert.notEqual(storedPassword, 'secure-password');
+    assert.equal(await bcrypt.compare('secure-password', storedPassword), true);
 });

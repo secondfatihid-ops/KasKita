@@ -7,20 +7,22 @@ import { HttpError } from '../src/utils/http-error.js';
 process.env.DATABASE_URL = 'mysql://test:test@127.0.0.1:3306/kaskita';
 process.env.JWT_SECRET = 'test-secret-with-more-than-thirty-two-bytes';
 
-const [{ default: app }, { authService }, { categoryService }, { userService }] =
+const [{ default: app }, { authService }, { categoryService }, { transactionService }, { userService }] =
     await Promise.all([
         import('../src/app.js'),
         import('../src/modules/auth/auth.service.js'),
         import('../src/modules/categories/category.service.js'),
+        import('../src/modules/transactions/transaction.service.js'),
         import('../src/modules/users/user.service.js')
     ]);
 
-test('owner can manage cashier accounts and categories but not transactions or developer data', async () => {
+test('owner inherits cashier transaction access and can manage categories and cashier accounts', async () => {
     const originalAuthenticate = authService.authenticate;
     const originalOwnerLogin = authService.loginOwner;
     const originalCreateCategory = categoryService.create;
     const originalCreateUser = userService.create;
     const originalGetUsers = userService.getAll;
+    const originalGetTransactions = transactionService.getAll;
 
     authService.authenticate = async (token) => ({
         id: token === 'owner-token' ? 1 : 2,
@@ -34,10 +36,11 @@ test('owner can manage cashier accounts and categories but not transactions or d
     categoryService.create = async (input) => ({ id: 3, ...input });
     userService.create = async (input, actorRole) => {
         assert.equal(actorRole, 'owner');
-        if (input.role !== 'cashier') throw new HttpError(403, 'Owner only manages cashier accounts.');
+        if (input.role !== 'cashier') throw new HttpError(403, 'Owners can only manage cashier accounts.');
         return { id: 4, name: input.name, email: input.email, role: { name: input.role } };
     };
     userService.getAll = async (role) => [{ id: 2, role }];
+    transactionService.getAll = async () => [];
 
     const server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -97,7 +100,7 @@ test('owner can manage cashier accounts and categories but not transactions or d
         const ownerTransactions = await fetch(`${baseUrl}/api/transactions`, {
             headers: { Authorization: 'Bearer owner-token' }
         });
-        assert.equal(ownerTransactions.status, 403);
+        assert.equal(ownerTransactions.status, 200);
 
         const cashierUsers = await fetch(`${baseUrl}/api/users`, {
             headers: { Authorization: 'Bearer cashier-token' }
@@ -119,6 +122,7 @@ test('owner can manage cashier accounts and categories but not transactions or d
         categoryService.create = originalCreateCategory;
         userService.create = originalCreateUser;
         userService.getAll = originalGetUsers;
+        transactionService.getAll = originalGetTransactions;
         await new Promise<void>((resolve, reject) => {
             server.close((error) => (error ? reject(error) : resolve()));
         });

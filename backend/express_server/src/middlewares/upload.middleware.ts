@@ -11,7 +11,7 @@ const upload = multer({
     },
     fileFilter: (_req, file, callback) => {
         if (file.mimetype !== 'image/jpeg' && file.mimetype !== 'image/png') {
-            callback(new HttpError(400, 'Receipt hanya boleh berupa gambar JPEG atau PNG.'));
+            callback(new HttpError(400, 'Receipts must be JPEG or PNG images.'));
             return;
         }
 
@@ -42,7 +42,7 @@ export const verifyReceiptSignature: RequestHandler = (req, _res, next) => {
     }
 
     if (!isSupportedReceiptBuffer(file.buffer)) {
-        next(new HttpError(400, 'Konten file tidak cocok dengan gambar JPEG atau PNG.'));
+        next(new HttpError(400, 'The file content does not match a JPEG or PNG image.'));
         return;
     }
 

@@ -16,6 +16,10 @@ export class CategoryService {
         return this.categoryRepository.findTypes();
     }
 
+    ensureDefaultTypes() {
+        return this.categoryRepository.ensureDefaultTypes();
+    }
+
     create(input: CategoryInput) {
         return this.categoryRepository.create(input);
     }

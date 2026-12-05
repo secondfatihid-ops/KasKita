@@ -84,7 +84,7 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
         .currentUser
         ?.role
         ?.toLowerCase();
-    final canManageCategories = role == 'owner' || role == 'devloper';
+    final canManageCategories = role == 'owner';
     return Scaffold(
       appBar: AppBar(
         title: const Text('Daftar Kategori'),

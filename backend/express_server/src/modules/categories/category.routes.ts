@@ -1,10 +1,7 @@
 import { Router } from 'express';
 
 import { authenticate } from '../../middlewares/auth.middleware.js';
-import {
-    requireOwnerOrDeveloper,
-    requireRole
-} from '../../middlewares/role.middleware.js';
+import { requireOwner, requireRole } from '../../middlewares/role.middleware.js';
 import {
     createCategory,
     deleteCategory,
@@ -16,12 +13,12 @@ import {
 
 const router = Router();
 
-router.use(authenticate, requireRole('cashier', 'owner', 'devloper'));
+router.use(authenticate, requireRole('cashier', 'owner'));
 router.get('/types', getTransactionTypes);
 router.get('/', getCategories);
 router.get('/:id', getCategory);
-router.post('/', requireOwnerOrDeveloper, createCategory);
-router.put('/:id', requireOwnerOrDeveloper, updateCategory);
-router.delete('/:id', requireOwnerOrDeveloper, deleteCategory);
+router.post('/', requireOwner, createCategory);
+router.put('/:id', requireOwner, updateCategory);
+router.delete('/:id', requireOwner, deleteCategory);
 
 export default router;

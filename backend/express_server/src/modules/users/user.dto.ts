@@ -20,7 +20,7 @@ export interface UpdateUserInput {
 
 const parseRole = (value: unknown): UserRole => {
     if (value !== 'owner' && value !== 'cashier') {
-        throw new HttpError(400, 'Role harus owner atau cashier.');
+        throw new HttpError(400, 'Role must be owner or cashier.');
     }
 
     return value;
@@ -46,7 +46,7 @@ export const parseUpdateUser = (body: unknown): UpdateUserInput => {
     if ('role' in input) update.role = parseRole(input.role);
 
     if (Object.keys(update).length === 0) {
-        throw new HttpError(400, 'Setidaknya satu field harus diperbarui.');
+        throw new HttpError(400, 'At least one field must be updated.');
     }
 
     return update;

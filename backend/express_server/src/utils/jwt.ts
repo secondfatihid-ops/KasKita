@@ -31,19 +31,19 @@ export class JwtService {
             });
         } catch (error) {
             if (error instanceof jwt.JsonWebTokenError) {
-                throw new HttpError(401, 'Token tidak valid atau sudah kedaluwarsa.');
+                throw new HttpError(401, 'The token is invalid or has expired.');
             }
 
             throw error;
         }
 
         if (typeof payload === 'string' || !payload.sub || !/^[1-9]\d*$/.test(payload.sub)) {
-            throw new HttpError(401, 'Token tidak valid.');
+            throw new HttpError(401, 'Invalid token.');
         }
 
         const userId = Number(payload.sub);
         if (!Number.isSafeInteger(userId)) {
-            throw new HttpError(401, 'Token tidak valid.');
+            throw new HttpError(401, 'Invalid token.');
         }
 
         return userId;

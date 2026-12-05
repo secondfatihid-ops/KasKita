@@ -57,7 +57,7 @@ export class ReceiptStorage {
 
     async upload(buffer: Buffer): Promise<UploadedReceiptResult> {
         if (!env.cloudinary) {
-            throw new HttpError(503, 'Penyimpanan receipt belum dikonfigurasi.');
+            throw new HttpError(503, 'Receipt storage is not configured.');
         }
 
         const result = await new Promise<UploadApiResponse>((resolve, reject) => {
@@ -94,7 +94,7 @@ export class ReceiptStorage {
     async delete(publicIds: string[]): Promise<void> {
         if (publicIds.length === 0) return;
         if (!env.cloudinary) {
-            throw new HttpError(503, 'Penyimpanan receipt belum dikonfigurasi.');
+            throw new HttpError(503, 'Receipt storage is not configured.');
         }
 
         const result = await cloudinary.api.delete_resources(publicIds, {

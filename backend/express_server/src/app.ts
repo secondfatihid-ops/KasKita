@@ -6,7 +6,6 @@ import { env } from './config/env.js';
 import { errorHandler } from './middlewares/error.middleware.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import categoryRoutes from './modules/categories/category.routes.js';
-import developerRoutes from './modules/developer/developer.routes.js';
 import transactionRoutes from './modules/transactions/transaction.routes.js';
 import userRoutes from './modules/users/user.routes.js';
 import { HttpError } from './utils/http-error.js';
@@ -23,7 +22,7 @@ app.use(
                 return;
             }
 
-            callback(new HttpError(403, 'Origin tidak diizinkan.'));
+            callback(new HttpError(403, 'This origin is not allowed.'));
         }
     })
 );
@@ -39,12 +38,11 @@ app.get('/', (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/categories', categoryRoutes);
-app.use('/api/developer', developerRoutes);
 app.use('/api/transactions', transactionRoutes);
 app.use('/api/users', userRoutes);
 
 app.use((_req, res) => {
-    res.status(404).json({ success: false, message: 'Endpoint tidak ditemukan.' });
+    res.status(404).json({ success: false, message: 'Endpoint not found.' });
 });
 
 app.use(errorHandler);
