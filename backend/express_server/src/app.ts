@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import type {} from './types/express.js';
 
 import { env } from './config/env.js';
 import { errorHandler } from './middlewares/error.middleware.js';
