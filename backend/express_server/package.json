@@ -27,6 +27,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "prisma generate && tsc",
     "start": "node dist/server.js",
+    "postinstall": "prisma generate",
     "test": "tsx --test tests/*.test.ts",
     "db:create-owner": "tsx scripts/create-owner.ts",
     "db:create": "tsx scripts/create-database.ts",
