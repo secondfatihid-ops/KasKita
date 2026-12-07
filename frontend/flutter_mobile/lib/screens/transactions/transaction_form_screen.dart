@@ -8,6 +8,7 @@ import '../../controllers/transaction_controller.dart';
 import '../../models/transaction_model.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_textfield.dart';
+import '../../widgets/responsive_content.dart';
 
 class TransactionFormScreen extends StatefulWidget {
   final TransactionModel? transaction;
@@ -189,153 +190,160 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ToggleButtons(
-                  isSelected: [
-                    _selectedType == 'expense',
-                    _selectedType == 'income',
+          child: ResponsiveContent(
+            maxWidth: 760,
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ToggleButtons(
+                    isSelected: [
+                      _selectedType == 'expense',
+                      _selectedType == 'income',
+                    ],
+                    onPressed: (index) {
+                      setState(() {
+                        _selectedType = index == 0 ? 'expense' : 'income';
+                        _selectedCategoryId = null;
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    selectedColor: Colors.white,
+                    fillColor: _selectedType == 'expense'
+                        ? Colors.red
+                        : Colors.green,
+                    color: Colors.black,
+                    constraints: const BoxConstraints(
+                      minHeight: 44,
+                      minWidth: 120,
+                    ),
+                    children: const [Text('Pengeluaran'), Text('Pemasukan')],
+                  ),
+                  const SizedBox(height: 20),
+                  CustomTextField(
+                    controller: _amountController,
+                    label: 'Nominal (Rp)',
+                    icon: Icons.attach_money,
+                    keyboardType: TextInputType.number,
+                    validator: (value) {
+                      final amount = int.tryParse(value?.trim() ?? '');
+                      if (amount == null ||
+                          amount <= 0 ||
+                          amount > 9999999999) {
+                        return 'Masukkan nominal bulat antara 1 dan 9999999999';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<int>(
+                    initialValue: selectedCategoryId,
+                    decoration: InputDecoration(
+                      labelText: 'Kategori',
+                      prefixIcon: const Icon(
+                        Icons.category,
+                        color: Colors.blue,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    items: categories
+                        .map(
+                          (category) => DropdownMenuItem<int>(
+                            value: category.id,
+                            child: Text(category.name),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      setState(() => _selectedCategoryId = value);
+                    },
+                    validator: (value) =>
+                        value == null ? 'Pilih kategori terlebih dahulu' : null,
+                  ),
+                  if (categoryController.error != null &&
+                      categoryController.categories.isEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Gagal memuat kategori: ${categoryController.error}',
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                    TextButton(
+                      onPressed: categoryController.fetchCategories,
+                      child: const Text('Coba lagi'),
+                    ),
+                  ] else if (categories.isEmpty &&
+                      !categoryController.isLoading) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Belum ada kategori untuk jenis ini.',
+                      style: TextStyle(color: Colors.grey),
+                    ),
                   ],
-                  onPressed: (index) {
-                    setState(() {
-                      _selectedType = index == 0 ? 'expense' : 'income';
-                      _selectedCategoryId = null;
-                    });
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  selectedColor: Colors.white,
-                  fillColor: _selectedType == 'expense'
-                      ? Colors.red
-                      : Colors.green,
-                  color: Colors.black,
-                  constraints: const BoxConstraints(
-                    minHeight: 44,
-                    minWidth: 120,
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: _pickDate,
+                    icon: const Icon(Icons.calendar_today_outlined),
+                    label: Text(
+                      'Tanggal: ${_transactionDate.day.toString().padLeft(2, '0')}/'
+                      '${_transactionDate.month.toString().padLeft(2, '0')}/'
+                      '${_transactionDate.year}',
+                    ),
                   ),
-                  children: const [Text('Pengeluaran'), Text('Pemasukan')],
-                ),
-                const SizedBox(height: 20),
-                CustomTextField(
-                  controller: _amountController,
-                  label: 'Nominal (Rp)',
-                  icon: Icons.attach_money,
-                  keyboardType: TextInputType.number,
-                  validator: (value) {
-                    final amount = int.tryParse(value?.trim() ?? '');
-                    if (amount == null || amount <= 0 || amount > 9999999999) {
-                      return 'Masukkan nominal bulat antara 1 dan 9999999999';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<int>(
-                  initialValue: selectedCategoryId,
-                  decoration: InputDecoration(
-                    labelText: 'Kategori',
-                    prefixIcon: const Icon(Icons.category, color: Colors.blue),
-                    border: OutlineInputBorder(
+                  const SizedBox(height: 16),
+                  CustomTextField(
+                    controller: _descriptionController,
+                    label: 'Catatan (Opsional)',
+                    icon: Icons.note,
+                    maxLines: 3,
+                  ),
+                  const SizedBox(height: 20),
+                  OutlinedButton.icon(
+                    onPressed: _pickReceiptImage,
+                    icon: const Icon(Icons.image_outlined),
+                    label: Text(
+                      _receiptImage == null
+                          ? 'Pilih foto nota'
+                          : 'Ganti foto nota',
+                    ),
+                  ),
+                  if (_receiptImage != null) ...[
+                    const SizedBox(height: 12),
+                    ClipRRect(
                       borderRadius: BorderRadius.circular(8),
+                      child: Image.memory(
+                        _receiptImageBytes!,
+                        height: 180,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
                     ),
-                  ),
-                  items: categories
-                      .map(
-                        (category) => DropdownMenuItem<int>(
-                          value: category.id,
-                          child: Text(category.name),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() => _selectedCategoryId = value);
-                  },
-                  validator: (value) =>
-                      value == null ? 'Pilih kategori terlebih dahulu' : null,
-                ),
-                if (categoryController.error != null &&
-                    categoryController.categories.isEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'Gagal memuat kategori: ${categoryController.error}',
-                    style: const TextStyle(color: Colors.red),
-                  ),
-                  TextButton(
-                    onPressed: categoryController.fetchCategories,
-                    child: const Text('Coba lagi'),
-                  ),
-                ] else if (categories.isEmpty &&
-                    !categoryController.isLoading) ...[
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Belum ada kategori untuk jenis ini.',
-                    style: TextStyle(color: Colors.grey),
+                  ] else if (isEdit &&
+                      widget.transaction!.receiptImage != null &&
+                      widget.transaction!.receiptImage!.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        widget.transaction!.receiptImage!,
+                        height: 180,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            const Text('Foto nota sebelumnya tidak tersedia.'),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  CustomButton(
+                    text: isEdit ? 'Simpan Perubahan' : 'Tambah Transaksi',
+                    isLoading: transactionController.isLoading,
+                    onPressed: _handleSave,
                   ),
                 ],
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: _pickDate,
-                  icon: const Icon(Icons.calendar_today_outlined),
-                  label: Text(
-                    'Tanggal: ${_transactionDate.day.toString().padLeft(2, '0')}/'
-                    '${_transactionDate.month.toString().padLeft(2, '0')}/'
-                    '${_transactionDate.year}',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                CustomTextField(
-                  controller: _descriptionController,
-                  label: 'Catatan (Opsional)',
-                  icon: Icons.note,
-                  maxLines: 3,
-                ),
-                const SizedBox(height: 20),
-                OutlinedButton.icon(
-                  onPressed: _pickReceiptImage,
-                  icon: const Icon(Icons.image_outlined),
-                  label: Text(
-                    _receiptImage == null
-                        ? 'Pilih foto nota'
-                        : 'Ganti foto nota',
-                  ),
-                ),
-                if (_receiptImage != null) ...[
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.memory(
-                      _receiptImageBytes!,
-                      height: 180,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ] else if (isEdit &&
-                    widget.transaction!.receiptImage != null &&
-                    widget.transaction!.receiptImage!.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      widget.transaction!.receiptImage!,
-                      height: 180,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          const Text('Foto nota sebelumnya tidak tersedia.'),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                CustomButton(
-                  text: isEdit ? 'Simpan Perubahan' : 'Tambah Transaksi',
-                  isLoading: transactionController.isLoading,
-                  onPressed: _handleSave,
-                ),
-              ],
+              ),
             ),
           ),
         ),
