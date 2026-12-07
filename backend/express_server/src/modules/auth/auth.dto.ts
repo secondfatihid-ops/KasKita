@@ -10,6 +10,7 @@ export interface RegisterInput {
     name: string;
     email: string;
     password: string;
+    role: 'owner' | 'cashier';
 }
 
 export const parseEmail = (value: unknown): string => {
@@ -59,6 +60,11 @@ export const parseRegister = (body: unknown): RegisterInput => {
     return {
         name: parseName(input.name),
         email: parseEmail(input.email),
-        password: parsePassword(input.password, 8)
+        password: parsePassword(input.password, 8),
+        role: input.role === undefined || input.role === 'owner'
+            ? 'owner'
+            : input.role === 'cashier'
+                ? 'cashier'
+                : (() => { throw new HttpError(400, 'Role must be owner or cashier.'); })()
     };
 };
