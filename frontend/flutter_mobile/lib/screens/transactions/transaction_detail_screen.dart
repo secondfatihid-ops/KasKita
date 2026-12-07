@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../controllers/transaction_controller.dart';
 import '../../models/transaction_model.dart';
 import 'transaction_form_screen.dart';
+import '../../widgets/responsive_content.dart';
 
 class TransactionDetailScreen extends StatelessWidget {
   final TransactionModel transaction;
@@ -96,95 +97,97 @@ class TransactionDetailScreen extends StatelessWidget {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Kartu Informasi Utama
-              Center(
-                child: Column(
-                  children: [
-                    CircleAvatar(
-                      radius: 35,
-                      backgroundColor: isIncome
-                          ? Colors.green.shade100
-                          : Colors.red.shade100,
-                      child: Icon(
-                        isIncome ? Icons.arrow_downward : Icons.arrow_upward,
-                        size: 35,
-                        color: isIncome ? Colors.green : Colors.red,
+          child: ResponsiveContent(
+            maxWidth: 760,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Kartu Informasi Utama
+                Center(
+                  child: Column(
+                    children: [
+                      CircleAvatar(
+                        radius: 35,
+                        backgroundColor: isIncome
+                            ? Colors.green.shade100
+                            : Colors.red.shade100,
+                        child: Icon(
+                          isIncome ? Icons.arrow_downward : Icons.arrow_upward,
+                          size: 35,
+                          color: isIncome ? Colors.green : Colors.red,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      transaction.categoryName ?? 'Transaksi',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
+                      const SizedBox(height: 16),
+                      Text(
+                        transaction.categoryName ?? 'Transaksi',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${isIncome ? "+ " : "- "}Rp ${transaction.amount.toStringAsFixed(0)}',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: isIncome ? Colors.green : Colors.red,
+                      const SizedBox(height: 8),
+                      Text(
+                        '${isIncome ? "+ " : "- "}Rp ${transaction.amount.toStringAsFixed(0)}',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: isIncome ? Colors.green : Colors.red,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 32),
-              const Divider(),
-              const SizedBox(height: 16),
-
-              // Informasi Detail
-              _buildDetailRow(
-                icon: Icons.swap_vert,
-                label: 'Jenis Transaksi',
-                value: isIncome
-                    ? 'Pemasukan (Income)'
-                    : 'Pengeluaran (Expense)',
-              ),
-              const SizedBox(height: 16),
-              _buildDetailRow(
-                icon: Icons.calendar_today,
-                label: 'Tanggal',
-                value: createdAt == null
-                    ? 'Tidak tersedia'
-                    : '${createdAt.toLocal().day}/${createdAt.toLocal().month}/${createdAt.toLocal().year}',
-              ),
-              const SizedBox(height: 16),
-              _buildDetailRow(
-                icon: Icons.note,
-                label: 'Catatan',
-                value:
-                    (transaction.description == null ||
-                        transaction.description!.isEmpty)
-                    ? 'Tidak ada catatan'
-                    : transaction.description!,
-              ),
-              if (transaction.receiptImage?.isNotEmpty == true) ...[
-                const SizedBox(height: 24),
-                const Text(
-                  'Bukti transaksi',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    transaction.receiptImage!,
-                    width: double.infinity,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) =>
-                        const Text('Foto bukti tidak dapat dimuat.'),
+                    ],
                   ),
                 ),
+                const SizedBox(height: 32),
+                const Divider(),
+                const SizedBox(height: 16),
+
+                // Informasi Detail
+                _buildDetailRow(
+                  icon: Icons.swap_vert,
+                  label: 'Jenis Transaksi',
+                  value: isIncome
+                      ? 'Pemasukan (Income)'
+                      : 'Pengeluaran (Expense)',
+                ),
+                const SizedBox(height: 16),
+                _buildDetailRow(
+                  icon: Icons.calendar_today,
+                  label: 'Tanggal',
+                  value: createdAt == null
+                      ? 'Tidak tersedia'
+                      : '${createdAt.toLocal().day}/${createdAt.toLocal().month}/${createdAt.toLocal().year}',
+                ),
+                const SizedBox(height: 16),
+                _buildDetailRow(
+                  icon: Icons.note,
+                  label: 'Catatan',
+                  value:
+                      (transaction.description == null ||
+                          transaction.description!.isEmpty)
+                      ? 'Tidak ada catatan'
+                      : transaction.description!,
+                ),
+                if (transaction.receiptImage?.isNotEmpty == true) ...[
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Bukti transaksi',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      transaction.receiptImage!,
+                      width: double.infinity,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) =>
+                          const Text('Foto bukti tidak dapat dimuat.'),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
