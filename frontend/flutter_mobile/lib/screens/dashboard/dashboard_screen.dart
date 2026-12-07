@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -11,6 +13,8 @@ import '../transactions/transaction_form_screen.dart';
 import '../transactions/transaction_list_screen.dart';
 import '../transactions/transaction_detail_screen.dart';
 import '../settings/account_screen.dart';
+import '../notifications/notifications_screen.dart';
+import '../../widgets/responsive_content.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -19,15 +23,57 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen>
+    with WidgetsBindingObserver {
   bool _isLoadingSession = true;
+  bool _isSyncingTransactions = false;
+  Timer? _syncTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadDashboard();
     });
+  }
+
+  @override
+  void dispose() {
+    _syncTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_isLoadingSession && mounted) {
+      _refreshSharedTransactions();
+      _startSyncTimer();
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _syncTimer?.cancel();
+      _syncTimer = null;
+    }
+  }
+
+  void _startSyncTimer() {
+    _syncTimer?.cancel();
+    _syncTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) _refreshSharedTransactions();
+    });
+  }
+
+  Future<void> _refreshSharedTransactions() async {
+    if (_isSyncingTransactions || !mounted) return;
+    _isSyncingTransactions = true;
+    try {
+      await context.read<TransactionController>().fetchTransactions();
+    } finally {
+      _isSyncingTransactions = false;
+    }
   }
 
   Future<void> _loadDashboard() async {
@@ -35,12 +81,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await authController.checkLoginStatus();
     if (!mounted) return;
 
-    await Provider.of<TransactionController>(
-      context,
-      listen: false,
-    ).fetchTransactions();
+    await _refreshSharedTransactions();
 
-    if (mounted) setState(() => _isLoadingSession = false);
+    if (mounted) {
+      setState(() => _isLoadingSession = false);
+      _startSyncTimer();
+    }
   }
 
   void _handleLogout() async {
@@ -55,6 +101,113 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Widget _recentTransactions(
+    BuildContext context,
+    TransactionController controller,
+  ) {
+    final count = controller.transactions.length > 5
+        ? 5
+        : controller.transactions.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Transaksi Terbaru',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const TransactionListScreen(),
+                ),
+              ),
+              child: const Text('Lihat Semua'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (controller.transactions.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(28),
+              child: Center(child: Text('Belum ada transaksi tercatat')),
+            ),
+          )
+        else
+          ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: count,
+            itemBuilder: (context, index) {
+              final transaction = controller.transactions[index];
+              return TransactionItemCard(
+                transaction: transaction,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        TransactionDetailScreen(transaction: transaction),
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _desktopShortcuts(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Akses cepat', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const Text(
+              'Kelola pencatatan dan akun dari satu tempat.',
+              style: TextStyle(color: Colors.black54),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const TransactionFormScreen(),
+                ),
+              ),
+              icon: const Icon(Icons.add),
+              label: const Text('Tambah transaksi'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CategoryListScreen()),
+              ),
+              icon: const Icon(Icons.category_outlined),
+              label: const Text('Lihat kategori'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AccountScreen()),
+              ),
+              icon: const Icon(Icons.manage_accounts_outlined),
+              label: const Text('Akun & koneksi'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthController>().currentUser;
@@ -67,6 +220,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_outlined),
+            tooltip: 'Notifikasi',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => NotificationsScreen(isOwner: isOwner),
+                ),
+              ).then((_) {
+                if (mounted) {
+                  _refreshSharedTransactions();
+                  _startSyncTimer();
+                }
+              });
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.category),
             tooltip: canManageCategories ? 'Kelola Kategori' : 'Lihat Kategori',
@@ -130,77 +300,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   onRefresh: () => transactionController.fetchTransactions(),
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Kartu Ringkasan Keuangan (Menggunakan summary_card.dart)
-                        SummaryCard(
-                          totalBalance: transactionController.totalBalance,
-                          totalIncome: transactionController.totalIncome,
-                          totalExpense: transactionController.totalExpense,
-                        ),
-                        const SizedBox(height: 24),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text(
-                              'Transaksi Terbaru',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
+                    child: ResponsiveContent(
+                      maxWidth: 1440,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final isWide = constraints.maxWidth >= 1000;
+                          final recent = _recentTransactions(
+                            context,
+                            transactionController,
+                          );
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SummaryCard(
+                                totalBalance:
+                                    transactionController.totalBalance,
+                                totalIncome: transactionController.totalIncome,
+                                totalExpense:
+                                    transactionController.totalExpense,
                               ),
-                            ),
-                            TextButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        const TransactionListScreen(),
-                                  ),
-                                );
-                              },
-                              child: const Text('Lihat Semua'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        transactionController.transactions.isEmpty
-                            ? const Center(
-                                child: Padding(
-                                  padding: EdgeInsets.all(32.0),
-                                  child: Text(
-                                    'Belum ada transaksi tercatat',
-                                    style: TextStyle(color: Colors.grey),
-                                  ),
-                                ),
-                              )
-                            : ListView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount:
-                                    transactionController.transactions.length >
-                                        5
-                                    ? 5
-                                    : transactionController.transactions.length, // Batasi 5 transaksi terbaru di dashboard
-                                itemBuilder: (context, index) {
-                                  final transaction =
-                                      transactionController.transactions[index];
-                                  return TransactionItemCard(
-                                    transaction: transaction,
-                                    onTap: () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => TransactionDetailScreen(
-                                          transaction: transaction,
-                                        ),
-                                      ),
+                              const SizedBox(height: 28),
+                              if (isWide)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(flex: 3, child: recent),
+                                    const SizedBox(width: 24),
+                                    Expanded(
+                                      flex: 1,
+                                      child: _desktopShortcuts(context),
                                     ),
-                                  );
-                                },
-                              ),
-                      ],
+                                  ],
+                                )
+                              else
+                                recent,
+                            ],
+                          );
+                        },
+                      ),
                     ),
                   ),
                 );
