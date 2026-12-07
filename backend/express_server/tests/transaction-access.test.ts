@@ -7,6 +7,14 @@ test('cashier transaction access is restricted to their own user ID', () => {
     assert.deepEqual(transactionAccessFilter({ id: 21 }), { userId: 21 });
 });
 
-test('owner transaction access uses the same per-user scope as cashier access', () => {
-    assert.deepEqual(transactionAccessFilter({ id: 1 }), { userId: 1 });
+test('owner transaction access includes owner and owned cashiers', () => {
+    assert.deepEqual(transactionAccessFilter({ id: 1, role: 'owner' }), {
+        user: { OR: [{ id: 1 }, { ownerId: 1 }] }
+    });
+});
+
+test('cashier transaction access includes its Owner space after approval', () => {
+    assert.deepEqual(transactionAccessFilter({ id: 21, role: 'cashier', ownerId: 1 }), {
+        user: { OR: [{ id: 1 }, { ownerId: 1 }] }
+    });
 });
