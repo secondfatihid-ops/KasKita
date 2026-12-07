@@ -25,16 +25,16 @@ class _LoginScreenState extends State<LoginScreen> {
     final currentUrl = await ApiClient.savedBaseUrl();
     if (!mounted) return;
 
-    final controller = TextEditingController(text: currentUrl ?? '');
     final formKey = GlobalKey<FormState>();
-    final saved = await showDialog<bool>(
+    var urlValue = currentUrl ?? '';
+    final savedUrl = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('URL Server Backend'),
         content: Form(
           key: formKey,
           child: TextFormField(
-            controller: controller,
+            initialValue: urlValue,
             keyboardType: TextInputType.url,
             decoration: const InputDecoration(
               labelText: 'URL server',
@@ -53,6 +53,7 @@ class _LoginScreenState extends State<LoginScreen> {
               }
               return null;
             },
+            onSaved: (value) => urlValue = value?.trim() ?? '',
           ),
         ),
         actions: [
@@ -63,7 +64,8 @@ class _LoginScreenState extends State<LoginScreen> {
           FilledButton(
             onPressed: () {
               if (formKey.currentState!.validate()) {
-                Navigator.pop(dialogContext, true);
+                formKey.currentState!.save();
+                Navigator.pop(dialogContext, urlValue);
               }
             },
             child: const Text('Simpan'),
@@ -72,9 +74,9 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
 
-    if (saved == true) {
+    if (savedUrl != null) {
       try {
-        await ApiClient.saveBaseUrl(controller.text);
+        await ApiClient.saveBaseUrl(savedUrl);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('URL server berhasil disimpan')),
@@ -82,13 +84,11 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       } on FormatException catch (error) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(error.message)),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(error.message)));
         }
       }
     }
-    controller.dispose();
   }
 
   @override
@@ -132,103 +132,106 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Center(
-                    child: Icon(
-                      Icons.account_balance_wallet,
-                      size: 80,
-                      color: Colors.blue,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Center(
-                    child: Text(
-                      'KasKita',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24.0),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Center(
+                      child: Icon(
+                        Icons.account_balance_wallet,
+                        size: 80,
                         color: Colors.blue,
                       ),
                     ),
-                  ),
-                  const Center(
-                    child: Text(
-                      'Kelola Keuangan Usaha Menjadi Lebih Mudah',
-                      style: TextStyle(color: Colors.grey, fontSize: 14),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: _showServerUrlDialog,
-                      icon: const Icon(Icons.dns_outlined, size: 18),
-                      label: const Text('Atur URL Server'),
-                    ),
-                  ),
-                  const SizedBox(height: 40),
-                  Center(
-                    child: SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(value: 'cashier', label: Text('Kasir')),
-                        ButtonSegment(value: 'owner', label: Text('Owner')),
-                      ],
-                      selected: {_loginRole},
-                      onSelectionChanged: (selection) =>
-                          setState(() => _loginRole = selection.first),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  CustomTextField(
-                    controller: _emailController,
-                    label: 'Email',
-                    icon: Icons.email,
-                    keyboardType: TextInputType.emailAddress,
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Email tidak boleh kosong';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  CustomTextField(
-                    controller: _passwordController,
-                    label: 'Password',
-                    icon: Icons.lock,
-                    isPassword: true,
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Password tidak boleh kosong';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 24),
-                  CustomButton(
-                    text: 'Login',
-                    isLoading: authController.isLoading,
-                    onPressed: _handleLogin,
-                  ),
-                  const SizedBox(height: 12),
-                  Center(
-                    child: TextButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const RegisterScreen(),
+                    const SizedBox(height: 20),
+                    const Center(
+                      child: Text(
+                        'KasKita',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.blue,
                         ),
                       ),
-                      child: const Text('Belum punya akun? Daftar'),
                     ),
-                  ),
-                ],
+                    const Center(
+                      child: Text(
+                        'Kelola Keuangan Usaha Menjadi Lebih Mudah',
+                        style: TextStyle(color: Colors.grey, fontSize: 14),
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: _showServerUrlDialog,
+                        icon: const Icon(Icons.dns_outlined, size: 18),
+                        label: const Text('Atur URL Server'),
+                      ),
+                    ),
+                    const SizedBox(height: 40),
+                    Center(
+                      child: SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(value: 'cashier', label: Text('Kasir')),
+                          ButtonSegment(value: 'owner', label: Text('Owner')),
+                        ],
+                        selected: {_loginRole},
+                        onSelectionChanged: (selection) =>
+                            setState(() => _loginRole = selection.first),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    CustomTextField(
+                      controller: _emailController,
+                      label: 'Email',
+                      icon: Icons.email,
+                      keyboardType: TextInputType.emailAddress,
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Email tidak boleh kosong';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    CustomTextField(
+                      controller: _passwordController,
+                      label: 'Password',
+                      icon: Icons.lock,
+                      isPassword: true,
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Password tidak boleh kosong';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                    CustomButton(
+                      text: 'Login',
+                      isLoading: authController.isLoading,
+                      onPressed: _handleLogin,
+                    ),
+                    const SizedBox(height: 12),
+                    Center(
+                      child: TextButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const RegisterScreen(),
+                          ),
+                        ),
+                        child: const Text('Belum punya akun? Daftar'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
