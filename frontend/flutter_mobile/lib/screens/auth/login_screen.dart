@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../controllers/auth_controller.dart';
+import '../../services/api_client.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_textfield.dart';
 import '../dashboard/dashboard_screen.dart';
@@ -19,6 +20,76 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   String _loginRole = 'cashier';
+
+  Future<void> _showServerUrlDialog() async {
+    final currentUrl = await ApiClient.savedBaseUrl();
+    if (!mounted) return;
+
+    final controller = TextEditingController(text: currentUrl ?? '');
+    final formKey = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('URL Server Backend'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: controller,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(
+              labelText: 'URL server',
+              hintText: 'https://contoh.com',
+              helperText: 'Kosongkan untuk memakai URL default.',
+            ),
+            validator: (value) {
+              final url = value?.trim() ?? '';
+              if (url.isEmpty) return null;
+              final uri = Uri.tryParse(url);
+              if (uri == null ||
+                  !uri.hasScheme ||
+                  !uri.hasAuthority ||
+                  (uri.scheme != 'http' && uri.scheme != 'https')) {
+                return 'Masukkan URL HTTP atau HTTPS yang valid.';
+              }
+              return null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(dialogContext, true);
+              }
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+
+    if (saved == true) {
+      try {
+        await ApiClient.saveBaseUrl(controller.text);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('URL server berhasil disimpan')),
+          );
+        }
+      } on FormatException catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(error.message)),
+          );
+        }
+      }
+    }
+    controller.dispose();
+  }
 
   @override
   void dispose() {
@@ -91,6 +162,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Text(
                       'Kelola Keuangan Usaha Menjadi Lebih Mudah',
                       style: TextStyle(color: Colors.grey, fontSize: 14),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _showServerUrlDialog,
+                      icon: const Icon(Icons.dns_outlined, size: 18),
+                      label: const Text('Atur URL Server'),
                     ),
                   ),
                   const SizedBox(height: 40),
