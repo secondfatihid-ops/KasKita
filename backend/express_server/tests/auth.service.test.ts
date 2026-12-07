@@ -24,7 +24,8 @@ const createAuthService = async (roleName: 'owner' | 'cashier') => {
         name: 'Test User',
         email: credentials.email,
         password: await bcrypt.hash(credentials.password, 4),
-        roleId: 1,
+            roleId: 1,
+            ownerId: null,
         createdAt: null,
         role: {
             id: 1,
@@ -40,17 +41,19 @@ const createAuthService = async (roleName: 'owner' | 'cashier') => {
             id: user.id,
             name: user.name,
             email: user.email,
-            role: user.role.name
+            role: user.role.name,
+            ownerId: null
         }),
-        createCashier: async (input: {
+        createAccount: async (input: {
             name: string;
             email: string;
             password: string;
+            roleName: 'owner' | 'cashier';
         }) => ({
             id: user.id,
             name: input.name,
             email: input.email,
-            role: { name: 'cashier' }
+            role: { name: input.roleName }
         })
     };
     const tokenService: JwtService = {
@@ -85,19 +88,19 @@ test('shared login accepts cashier accounts', async () => {
     assert.equal(result.user.role, 'cashier');
 });
 
-test('registration hashes the password and creates a cashier session', async () => {
+test('registration hashes the password and creates the selected role', async () => {
     let storedPassword = '';
     const authService = new AuthService(
         {
             findByEmail: async () => null,
             findById: async () => null,
-            createCashier: async (input) => {
+            createAccount: async (input) => {
                 storedPassword = input.password;
                 return {
                     id: 2,
                     name: input.name,
                     email: input.email,
-                    role: { name: 'cashier' }
+                    role: { name: input.roleName }
                 };
             }
         },
@@ -110,7 +113,8 @@ test('registration hashes the password and creates a cashier session', async () 
     const result = await authService.register({
         name: 'New Cashier',
         email: 'new@example.com',
-        password: 'secure-password'
+        password: 'secure-password',
+        role: 'cashier'
     });
 
     assert.equal(result.token, 'registered-token');

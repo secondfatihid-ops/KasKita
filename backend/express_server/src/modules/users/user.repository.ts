@@ -8,6 +8,7 @@ const publicUserSelect = {
     id: true,
     name: true,
     email: true,
+    ownerId: true,
     role: {
         select: {
             id: true,
@@ -18,21 +19,24 @@ const publicUserSelect = {
     createdAt: true
 } satisfies Prisma.UserSelect;
 
+export const ownerCashierScope = (ownerId: number): Prisma.UserWhereInput => ({
+    ownerId,
+    role: { name: 'cashier' },
+    deletedAt: null
+});
+
 export class UserRepository {
-    findAll() {
+    findAll(ownerId: number) {
         return prisma.user.findMany({
-            where: { role: { name: 'cashier' } },
+            where: ownerCashierScope(ownerId),
             select: publicUserSelect,
             orderBy: { id: 'asc' }
         });
     }
 
-    findById(id: number) {
-        return prisma.user.findUnique({
-            where: {
-                id,
-                role: { name: 'cashier' }
-            },
+    findById(id: number, ownerId: number) {
+        return prisma.user.findFirst({
+            where: { id, ...ownerCashierScope(ownerId) },
             select: publicUserSelect
         });
     }
@@ -42,6 +46,7 @@ export class UserRepository {
         email: string;
         password: string;
         role: UserRole;
+        ownerId?: number;
     }) {
         return prisma.$transaction(async (transaction) => {
             let role = await transaction.role.findUnique({
@@ -64,7 +69,8 @@ export class UserRepository {
                     name: data.name,
                     email: data.email,
                     password: data.password,
-                    roleId: role.id
+                    roleId: role.id,
+                    ...(data.ownerId !== undefined ? { ownerId: data.ownerId } : {})
                 },
                 select: publicUserSelect
             });
@@ -75,11 +81,17 @@ export class UserRepository {
         id: number,
         data: Prisma.UserUpdateInput,
         nextRole: UserRole | undefined,
+        actorId: number,
         actorRole: string
     ) {
         return prisma.$transaction(async (transaction) => {
-            const existing = await transaction.user.findUnique({
-                where: { id },
+            const existing = await transaction.user.findFirst({
+                where: {
+                    id,
+                    ...(actorRole.toLowerCase() === 'owner'
+                        ? ownerCashierScope(actorId)
+                        : {})
+                },
                 include: { role: true }
             });
             if (!existing) {
@@ -89,6 +101,7 @@ export class UserRepository {
             if (
                 actorRole.toLowerCase() === 'owner' &&
                 (existing.role.name.toLowerCase() !== 'cashier' ||
+                    existing.ownerId !== actorId ||
                     (nextRole && nextRole !== 'cashier'))
             ) {
                 throw new HttpError(403, 'Owners can only manage cashier accounts.');
@@ -117,8 +130,13 @@ export class UserRepository {
         }
 
         return prisma.$transaction(async (transaction) => {
-            const existing = await transaction.user.findUnique({
-                where: { id },
+            const existing = await transaction.user.findFirst({
+                where: {
+                    id,
+                    ...(actorRole.toLowerCase() === 'owner'
+                        ? ownerCashierScope(actorId)
+                        : {})
+                },
                 include: { role: true }
             });
             if (!existing) {
@@ -127,7 +145,8 @@ export class UserRepository {
 
             if (
                 actorRole.toLowerCase() === 'owner' &&
-                existing.role.name.toLowerCase() !== 'cashier'
+                (existing.role.name.toLowerCase() !== 'cashier' ||
+                    existing.ownerId !== actorId)
             ) {
                 throw new HttpError(403, 'Owners can only manage cashier accounts.');
             }
@@ -144,6 +163,41 @@ export class UserRepository {
             return transaction.user.delete({
                 where: { id },
                 select: publicUserSelect
+            });
+        }, { isolationLevel: 'Serializable' });
+    }
+
+    async deleteOwnAccount(id: number, replacementPassword: string) {
+        return prisma.$transaction(async (transaction) => {
+            const account = await transaction.user.findUnique({
+                where: { id },
+                include: { role: true }
+            });
+            if (!account || account.deletedAt) {
+                throw new HttpError(404, 'Account not found.');
+            }
+
+            if (account.role.name.toLowerCase() === 'owner') {
+                await transaction.user.updateMany({
+                    where: { ownerId: id },
+                    data: { ownerId: null }
+                });
+            }
+
+            await transaction.joinRequest.deleteMany({
+                where: { OR: [{ cashierId: id }, { ownerId: id }] }
+            });
+
+            return transaction.user.update({
+                where: { id },
+                data: {
+                    name: 'Akun dihapus',
+                    email: `deleted-${id}@deleted.kaskita.invalid`,
+                    password: replacementPassword,
+                    ownerId: null,
+                    deletedAt: new Date()
+                },
+                select: { id: true }
             });
         }, { isolationLevel: 'Serializable' });
     }

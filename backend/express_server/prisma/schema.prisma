@@ -13,11 +13,44 @@ model User {
   email        String        @unique @db.VarChar(255)
   password     String        @db.VarChar(255)
   roleId       Int           @map("role_id")
+  ownerId      Int?          @map("owner_id")
+  deletedAt    DateTime?     @map("deleted_at") @db.Timestamp(0)
   createdAt    DateTime?     @map("created_at") @db.Timestamp(0)
   role         Role          @relation(fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "users_ibfk_1")
   transactions Transaction[]
+  owner        User?         @relation("OwnerCashiers", fields: [ownerId], references: [id], onDelete: Restrict)
+  cashiers     User[]         @relation("OwnerCashiers")
+  joinRequests JoinRequest[]  @relation("CashierJoinRequests")
+  receivedJoinRequests JoinRequest[] @relation("OwnerJoinRequests")
+  notifications Notification[]
 
   @@map("users")
+}
+
+model JoinRequest {
+  id        Int      @id @default(autoincrement())
+  cashierId Int      @map("cashier_id")
+  ownerId   Int      @map("owner_id")
+  action    String   @default("join") @db.VarChar(20)
+  status    String   @default("pending") @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  cashier   User     @relation("CashierJoinRequests", fields: [cashierId], references: [id], onDelete: Cascade)
+  owner     User     @relation("OwnerJoinRequests", fields: [ownerId], references: [id], onDelete: Cascade)
+  @@index([ownerId, status])
+  @@index([cashierId, status])
+  @@map("join_requests")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  type      String   @db.VarChar(50)
+  message   String   @db.VarChar(500)
+  readAt    DateTime? @map("read_at") @db.Timestamp(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, readAt])
+  @@map("notifications")
 }
 
 model Role {

@@ -10,7 +10,7 @@ const [{ default: app }, { authService }] = await Promise.all([
     import('../src/modules/auth/auth.service.js')
 ]);
 
-test('cashier registration is public and developer routes are unavailable', async () => {
+test('owner registration is public and developer routes are unavailable', async () => {
     const originalRegister = authService.register;
     authService.register = async (input) => ({
         token: 'registered-token',
@@ -18,7 +18,7 @@ test('cashier registration is public and developer routes are unavailable', asyn
             id: 5,
             name: input.name,
             email: input.email,
-            role: 'cashier'
+            role: 'owner'
         }
     });
     const server = app.listen(0, '127.0.0.1');
@@ -51,7 +51,7 @@ test('cashier registration is public and developer routes are unavailable', asyn
         assert.equal(registration.status, 201);
         const registrationBody = await registration.json();
         assert.equal(registrationBody.token, 'registered-token');
-        assert.equal(registrationBody.data.role, 'cashier');
+        assert.equal(registrationBody.data.role, 'owner');
     } finally {
         authService.register = originalRegister;
         await new Promise<void>((resolve, reject) => {

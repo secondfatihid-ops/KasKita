@@ -15,7 +15,7 @@ export const getUsers: RequestHandler = async (req, res) => {
         res,
         200,
         'Users retrieved successfully.',
-        await userService.getAll()
+        await userService.getAll(req.user.id)
     );
 };
 
@@ -24,7 +24,7 @@ export const getUser: RequestHandler = async (req, res) => {
         throw new HttpError(401, 'User is not authenticated.');
     }
 
-    const user = await userService.getById(parseId(req.params.id));
+    const user = await userService.getById(parseId(req.params.id), req.user.id);
     if (!user) {
         throw new HttpError(404, 'User not found.');
     }
@@ -37,7 +37,7 @@ export const createUser: RequestHandler = async (req, res) => {
         throw new HttpError(401, 'User is not authenticated.');
     }
 
-    const user = await userService.create(parseCreateUser(req.body), req.user.role);
+    const user = await userService.create(parseCreateUser(req.body), req.user.role, req.user.id);
     sendSuccess(res, 201, 'User created successfully.', user);
 };
 
@@ -49,6 +49,7 @@ export const updateUser: RequestHandler = async (req, res) => {
     const user = await userService.update(
         parseId(req.params.id),
         parseUpdateUser(req.body),
+        req.user.id,
         req.user.role
     );
     sendSuccess(res, 200, 'User updated successfully.', user);
@@ -65,4 +66,13 @@ export const deleteUser: RequestHandler = async (req, res) => {
         req.user.role
     );
     sendSuccess(res, 200, 'User deleted successfully.', user);
+};
+
+export const deleteOwnAccount: RequestHandler = async (req, res) => {
+    if (!req.user) {
+        throw new HttpError(401, 'User is not authenticated.');
+    }
+
+    await userService.deleteOwnAccount(req.user.id);
+    sendSuccess(res, 200, 'Your account was deleted successfully.', null);
 };

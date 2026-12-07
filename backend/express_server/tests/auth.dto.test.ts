@@ -31,7 +31,8 @@ test('registration validates name, email, and a strong password', () => {
         {
             name: 'New Cashier',
             email: 'new@example.com',
-            password: 'secure-password'
+            password: 'secure-password',
+            role: 'owner'
         }
     );
     assert.throws(

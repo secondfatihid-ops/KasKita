@@ -21,11 +21,18 @@ const transactionInclude = {
 
 export interface TransactionActor {
     id: number;
+    role?: string;
+    ownerId?: number | null;
 }
 
 export const transactionAccessFilter = (
     actor: TransactionActor
-): Prisma.TransactionWhereInput => ({ userId: actor.id });
+): Prisma.TransactionWhereInput => {
+    const ownerId = actor.role?.toLowerCase() === 'owner' ? actor.id : actor.ownerId;
+    return ownerId
+        ? { user: { OR: [{ id: ownerId }, { ownerId }] } }
+        : { userId: actor.id };
+};
 
 export class TransactionRepository {
     constructor(private readonly receiptRepository = new ReceiptRepository()) {}
@@ -34,12 +41,36 @@ export class TransactionRepository {
         return transactionAccessFilter(actor);
     }
 
+    private writeWhere(actor: TransactionActor): Prisma.TransactionWhereInput {
+        return actor.role?.toLowerCase() === 'owner'
+            ? this.accessWhere(actor)
+            : { userId: actor.id };
+    }
+
     findAll(actor: TransactionActor) {
         return prisma.transaction.findMany({
             where: this.accessWhere(actor),
             include: transactionInclude,
             orderBy: [{ transactionDate: 'desc' }, { id: 'desc' }]
         });
+    }
+
+    async getBalance(actor: TransactionActor) {
+        const entries = await prisma.transaction.findMany({
+            where: this.accessWhere(actor),
+            select: {
+                amount: true,
+                category: { select: { transactionType: { select: { name: true } } } }
+            }
+        });
+        let income = 0n;
+        let expense = 0n;
+        for (const entry of entries) {
+            const amount = BigInt(entry.amount.toFixed(0));
+            if (entry.category.transactionType.name.toLowerCase() === 'income') income += amount;
+            else if (entry.category.transactionType.name.toLowerCase() === 'expense') expense += amount;
+        }
+        return { income: income.toString(), expense: expense.toString(), balance: (income - expense).toString() };
     }
 
     findById(id: number, actor: TransactionActor) {
@@ -84,7 +115,7 @@ export class TransactionRepository {
     ) {
         return prisma.$transaction(async (client) => {
             const existing = await client.transaction.findFirst({
-                where: { id, ...this.accessWhere(actor) },
+                where: { id, ...this.writeWhere(actor) },
                 select: { id: true }
             });
 
@@ -116,7 +147,7 @@ export class TransactionRepository {
     async delete(id: number, actor: TransactionActor) {
         return prisma.$transaction(async (client) => {
             const transaction = await client.transaction.findFirst({
-                where: { id, ...this.accessWhere(actor) },
+                where: { id, ...this.writeWhere(actor) },
                 include: {
                     receipts: {
                         select: { fileUrl: true }

@@ -6,6 +6,8 @@ import { HttpError } from '../../utils/http-error.js';
 
 export interface TransactionActor {
     id: number;
+    role?: string;
+    ownerId?: number | null;
 }
 
 export class TransactionService {
@@ -16,6 +18,10 @@ export class TransactionService {
 
     getAll(actor: TransactionActor) {
         return this.transactionRepository.findAll(actor);
+    }
+
+    getBalance(actor: TransactionActor) {
+        return this.transactionRepository.getBalance(actor);
     }
 
     getById(id: number, actor: TransactionActor) {

@@ -5,6 +5,7 @@ import '../../controllers/category_controller.dart';
 import '../../models/category_model.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_textfield.dart';
+import '../../widgets/responsive_content.dart';
 
 class CategoryFormScreen extends StatefulWidget {
   final CategoryModel?
@@ -128,83 +129,90 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isEdit ? 'Perbarui Informasi Kategori' : 'Buat Kategori Baru',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.blue,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Tentukan nama dan jenis kategori untuk pencatatan keuanganmu.',
-                  style: TextStyle(color: Colors.grey, fontSize: 14),
-                ),
-                const SizedBox(height: 24),
-                CustomTextField(
-                  controller: _nameController,
-                  label: 'Nama Kategori',
-                  icon: Icons.category,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Nama kategori tidak boleh kosong';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                // Pilihan Tipe Kategori (Pemasukan / Pengeluaran)
-                DropdownButtonFormField<int>(
-                  initialValue: selectedTypeId,
-                  decoration: InputDecoration(
-                    labelText: 'Jenis Kategori',
-                    prefixIcon: const Icon(Icons.swap_vert, color: Colors.blue),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
+          child: ResponsiveContent(
+            maxWidth: 640,
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isEdit
+                        ? 'Perbarui Informasi Kategori'
+                        : 'Buat Kategori Baru',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.blue,
                     ),
                   ),
-                  items: typesById.values.map((type) {
-                    return DropdownMenuItem<int>(
-                      value: type.id,
-                      child: Text(
-                        type.name == 'income'
-                            ? 'Pemasukan (Income)'
-                            : 'Pengeluaran (Expense)',
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        _selectedTypeId = value;
-                      });
-                    }
-                  },
-                  validator: (value) =>
-                      value == null ? 'Pilih jenis kategori.' : null,
-                ),
-                if (typesById.isEmpty) ...[
                   const SizedBox(height: 8),
-                  Text(
-                    categoryController.error ??
-                        'Jenis transaksi belum tersedia dari backend.',
-                    style: TextStyle(color: Colors.red),
+                  const Text(
+                    'Tentukan nama dan jenis kategori untuk pencatatan keuanganmu.',
+                    style: TextStyle(color: Colors.grey, fontSize: 14),
+                  ),
+                  const SizedBox(height: 24),
+                  CustomTextField(
+                    controller: _nameController,
+                    label: 'Nama Kategori',
+                    icon: Icons.category,
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Nama kategori tidak boleh kosong';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  // Pilihan Tipe Kategori (Pemasukan / Pengeluaran)
+                  DropdownButtonFormField<int>(
+                    initialValue: selectedTypeId,
+                    decoration: InputDecoration(
+                      labelText: 'Jenis Kategori',
+                      prefixIcon: const Icon(
+                        Icons.swap_vert,
+                        color: Colors.blue,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    items: typesById.values.map((type) {
+                      return DropdownMenuItem<int>(
+                        value: type.id,
+                        child: Text(
+                          type.name == 'income'
+                              ? 'Pemasukan (Income)'
+                              : 'Pengeluaran (Expense)',
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() {
+                          _selectedTypeId = value;
+                        });
+                      }
+                    },
+                    validator: (value) =>
+                        value == null ? 'Pilih jenis kategori.' : null,
+                  ),
+                  if (typesById.isEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      categoryController.error ??
+                          'Jenis transaksi belum tersedia dari backend.',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                  ],
+                  const SizedBox(height: 32),
+                  CustomButton(
+                    text: isEdit ? 'Simpan Perubahan' : 'Tambah Kategori',
+                    isLoading: categoryController.isLoading,
+                    onPressed: _handleSave,
                   ),
                 ],
-                const SizedBox(height: 32),
-                CustomButton(
-                  text: isEdit ? 'Simpan Perubahan' : 'Tambah Kategori',
-                  isLoading: categoryController.isLoading,
-                  onPressed: _handleSave,
-                ),
-              ],
+              ),
             ),
           ),
         ),

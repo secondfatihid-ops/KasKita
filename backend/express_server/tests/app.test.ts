@@ -28,6 +28,29 @@ test('API root, protected routes, and not-found responses work without database 
 
         const missing = await fetch(`${baseUrl}/not-found`);
         assert.equal(missing.status, 404);
+
+        const flutterWebPreflight = await fetch(`${baseUrl}/api/auth/owner/login`, {
+            method: 'OPTIONS',
+            headers: {
+                Origin: 'http://localhost:51655',
+                'Access-Control-Request-Method': 'POST',
+                'Access-Control-Request-Headers': 'content-type'
+            }
+        });
+        assert.equal(flutterWebPreflight.status, 204);
+        assert.equal(
+            flutterWebPreflight.headers.get('access-control-allow-origin'),
+            'http://localhost:51655'
+        );
+
+        const externalPreflight = await fetch(`${baseUrl}/api/auth/owner/login`, {
+            method: 'OPTIONS',
+            headers: {
+                Origin: 'http://example.com',
+                'Access-Control-Request-Method': 'POST'
+            }
+        });
+        assert.equal(externalPreflight.status, 403);
     } finally {
         await new Promise<void>((resolve, reject) => {
             server.close((error) => (error ? reject(error) : resolve()));

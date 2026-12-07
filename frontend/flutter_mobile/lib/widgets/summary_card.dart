@@ -22,6 +22,53 @@ class SummaryCard extends StatelessWidget {
     return formatter.format(amount);
   }
 
+  Widget _buildMetric({
+    required String label,
+    required double amount,
+    required bool isIncome,
+  }) {
+    final color = isIncome ? Colors.green : Colors.red;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.2),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            isIncome ? Icons.arrow_downward : Icons.arrow_upward,
+            color: isIncome ? Colors.greenAccent : Colors.redAccent,
+            size: 18,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+              Text(
+                _formatCurrency(amount),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -42,105 +89,84 @@ class SummaryCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Total Saldo Kas',
-            style: TextStyle(
-              color: Colors.white70,
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _formatCurrency(totalBalance),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 16,
-            runSpacing: 12,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 680;
+          final balance = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Pemasukan
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.arrow_downward,
-                      color: Colors.greenAccent,
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Pemasukan',
-                        style: TextStyle(color: Colors.white70, fontSize: 12),
-                      ),
-                      Text(
-                        _formatCurrency(totalIncome),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+              const Text(
+                'Total Saldo Kas',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-              // Pengeluaran
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withValues(alpha: 0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.arrow_upward,
-                      color: Colors.redAccent,
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Pengeluaran',
-                        style: TextStyle(color: Colors.white70, fontSize: 12),
-                      ),
-                      Text(
-                        _formatCurrency(totalExpense),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+              const SizedBox(height: 8),
+              Text(
+                _formatCurrency(totalBalance),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
-          ),
-        ],
+          );
+          final metrics = isWide
+              ? Row(
+                  children: [
+                    Expanded(
+                      child: _buildMetric(
+                        label: 'Pemasukan',
+                        amount: totalIncome,
+                        isIncome: true,
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      child: _buildMetric(
+                        label: 'Pengeluaran',
+                        amount: totalExpense,
+                        isIncome: false,
+                      ),
+                    ),
+                  ],
+                )
+              : Wrap(
+                  spacing: 24,
+                  runSpacing: 12,
+                  children: [
+                    _buildMetric(
+                      label: 'Pemasukan',
+                      amount: totalIncome,
+                      isIncome: true,
+                    ),
+                    _buildMetric(
+                      label: 'Pengeluaran',
+                      amount: totalExpense,
+                      isIncome: false,
+                    ),
+                  ],
+                );
+
+          if (isWide) {
+            return Row(
+              children: [
+                Expanded(flex: 2, child: balance),
+                const SizedBox(width: 32),
+                Expanded(flex: 3, child: metrics),
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [balance, const SizedBox(height: 20), metrics],
+          );
+        },
       ),
     );
   }

@@ -3,12 +3,14 @@ class UserModel {
   final String name;
   final String email;
   final String? role;
+  final String? relationshipStatus;
 
   UserModel({
     required this.id,
     required this.name,
     required this.email,
     this.role,
+    this.relationshipStatus,
   });
 
   // Factory constructor untuk memetakan JSON dari response backend
@@ -25,6 +27,7 @@ class UserModel {
       name: json['name']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
       role: role,
+      relationshipStatus: json['relationshipStatus']?.toString(),
     );
   }
 
