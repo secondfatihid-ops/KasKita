@@ -18,11 +18,13 @@ interface AuthRepositoryPort {
         name: string;
         email: string;
         role: string;
+        ownerId: number | null;
     } | null>;
-    createCashier(input: {
+    createAccount(input: {
         name: string;
         email: string;
         password: string;
+        roleName: 'owner' | 'cashier';
     }): Promise<{
         id: number;
         name: string;
@@ -47,10 +49,11 @@ export class AuthService {
 
     async register(input: RegisterInput) {
         const password = await bcrypt.hash(input.password, 12);
-        const user = await this.authRepository.createCashier({
+        const user = await this.authRepository.createAccount({
             name: input.name,
             email: input.email,
-            password
+            password,
+            roleName: input.role
         });
 
         return {
@@ -97,7 +100,8 @@ export class AuthService {
         return {
             id: user.id,
             email: user.email,
-            role: user.role
+            role: user.role,
+            ownerId: user.ownerId
         };
     }
 }
