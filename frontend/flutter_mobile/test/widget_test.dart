@@ -1,6 +1,7 @@
 import 'package:flutter_mobile/models/transaction_model.dart';
 import 'package:flutter_mobile/models/category_model.dart';
 import 'package:flutter_mobile/models/user_model.dart';
+import 'package:flutter_mobile/models/notification_model.dart';
 import 'package:flutter_mobile/controllers/category_controller.dart';
 import 'package:flutter_mobile/controllers/auth_controller.dart';
 import 'package:flutter_mobile/screens/categories/category_form_screen.dart';
@@ -8,6 +9,8 @@ import 'package:flutter_mobile/screens/transactions/transaction_form_screen.dart
 import 'package:flutter_mobile/controllers/transaction_controller.dart';
 import 'package:flutter_mobile/screens/auth/register_screen.dart';
 import 'package:flutter_mobile/screens/users/users_screen.dart';
+import 'package:flutter_mobile/screens/users/owners_screen.dart';
+import 'package:flutter_mobile/screens/notifications/notifications_screen.dart';
 import 'package:flutter_mobile/services/category_service.dart';
 import 'package:flutter_mobile/services/user_service.dart';
 import 'package:flutter_mobile/widgets/summary_card.dart';
@@ -15,8 +18,10 @@ import 'package:flutter_mobile/widgets/transaction_item_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_mobile/main.dart';
+import 'package:flutter_mobile/services/api_client.dart';
 
 void main() {
   testWidgets('login screen renders at a phone-sized viewport', (tester) async {
@@ -38,6 +43,21 @@ void main() {
     expect(exception, isNull, reason: exception?.toString());
   });
 
+  testWidgets('login screen stays compact on a laptop-sized viewport', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MyApp(isLoggedIn: false));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Login'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('login screen opens the cashier registration form', (
     tester,
   ) async {
@@ -55,6 +75,27 @@ void main() {
     expect(find.text('Konfirmasi password'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'login screen saves a custom API URL without a dialog lifecycle error',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(const MyApp(isLoggedIn: false));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Atur URL Server'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextFormField).last,
+        'http://localhost:5000',
+      );
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+
+      expect(await ApiClient.savedBaseUrl(), 'http://localhost:5000');
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('dashboard cards fit on a narrow phone viewport', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
@@ -94,6 +135,35 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('summary card lays out metrics on a laptop-sized viewport', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 1200,
+              child: SummaryCard(
+                totalBalance: 1500000,
+                totalIncome: 2500000,
+                totalExpense: 1000000,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Total Saldo Kas'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -243,6 +313,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'Cashier can submit a join request without setState Future error',
+    (tester) async {
+      final service = _FakeOwnerService();
+      await tester.pumpWidget(
+        MaterialApp(home: OwnersScreen(userService: service)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Minta bergabung'));
+      await tester.pumpAndSettle();
+
+      expect(service.requestedOwnerId, 11);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Owner can approve a Cashier request from notifications', (
+    tester,
+  ) async {
+    final service = _FakeNotificationsService();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NotificationsScreen(isOwner: true, userService: service),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Riwayat notifikasi'), findsOneWidget);
+    expect(find.text('Riwayat pesan contoh'), findsOneWidget);
+    await tester.tap(find.text('Setujui putus'));
+    await tester.pumpAndSettle();
+
+    expect(service.respondedRequestId, 24);
+    expect(service.approvedDecision, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   test('transaction model reads the API response fields', () {
     final transaction = TransactionModel.fromJson({
       'id': 12,
@@ -318,5 +426,64 @@ class _FakeUserService extends UserService {
       UserModel(id: users.length + 1, name: name, email: email, role: role),
     );
     return 'Pengguna berhasil dibuat.';
+  }
+}
+
+class _FakeOwnerService extends UserService {
+  int? requestedOwnerId;
+
+  @override
+  Future<List<UserModel>> getOwners() async => [
+    UserModel(
+      id: 11,
+      name: 'Owner Contoh',
+      email: 'owner@example.com',
+      role: 'owner',
+      relationshipStatus: 'available',
+    ),
+  ];
+
+  @override
+  Future<String> requestToJoinOwner(int ownerId) async {
+    requestedOwnerId = ownerId;
+    return 'Permintaan dikirim.';
+  }
+}
+
+class _FakeNotificationsService extends UserService {
+  int? respondedRequestId;
+  bool? approvedDecision;
+
+  @override
+  Future<List<NotificationModel>> getNotifications() async => [
+    NotificationModel(
+      id: 1,
+      type: 'cashier_leave_request',
+      message: 'Riwayat pesan contoh',
+      createdAt: DateTime(2026),
+    ),
+  ];
+
+  @override
+  Future<List<Map<String, dynamic>>> getJoinRequests() async => [
+    {
+      'id': 24,
+      'action': 'leave',
+      'cashier': {
+        'id': 7,
+        'name': 'Kasir Contoh',
+        'email': 'cashier@example.com',
+      },
+    },
+  ];
+
+  @override
+  Future<String> respondToJoinRequest(
+    int requestId, {
+    required bool approved,
+  }) async {
+    respondedRequestId = requestId;
+    approvedDecision = approved;
+    return 'Permintaan diproses.';
   }
 }
