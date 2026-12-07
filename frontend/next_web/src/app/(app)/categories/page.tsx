@@ -1,0 +1,13 @@
+"use client";
+import { FormEvent, useEffect, useState } from "react";
+import { api, Category, unwrap } from "@/lib/api";
+export default function CategoriesPage() {
+ const [items,setItems]=useState<Category[]>([]);const [owner,setOwner]=useState(false);const [error,setError]=useState("");const [name,setName]=useState("");const [kind,setKind]=useState<"income"|"expense">("expense");
+ async function load(){try{setItems(unwrap(await api<{data:Category[]}>("categories")));setError("");}catch(e){setError(e instanceof Error?e.message:"Gagal memuat kategori");}}
+ useEffect(()=>{const u=JSON.parse(localStorage.getItem("kaskita_user")||"{}");setOwner(u.role==="owner");void load();},[]);
+ async function add(e:FormEvent){e.preventDefault();try{const types=unwrap(await api<{data:{id:number;name:string}[]}>("categories/types"));const type=types.find(t=>t.name.toLowerCase()===kind);if(!type)throw new Error("Jenis kategori tidak tersedia");await api("categories",{method:"POST",body:JSON.stringify({name,typeId:type.id})});setName("");await load();}catch(err){setError(err instanceof Error?err.message:"Gagal menyimpan kategori");}}
+ async function remove(c:Category){if(!confirm(`Hapus kategori "${c.name}"?`))return;try{await api(`categories/${c.id}`,{method:"DELETE"});await load();}catch(e){setError(e instanceof Error?e.message:"Gagal menghapus");}}
+ return <><div className="page-heading"><div><p className="eyebrow">PENGATURAN</p><h1>Kategori</h1><p className="muted">Kategori pemasukan dan pengeluaran.</p></div></div>{error&&<p className="error">{error}</p>}
+ {owner&&<section className="panel category-create"><h2>Tambah kategori</h2><form onSubmit={add}><input required maxLength={120} placeholder="Nama kategori" value={name} onChange={e=>setName(e.target.value)}/><select value={kind} onChange={e=>setKind(e.target.value as "income"|"expense")}><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select><button className="button primary">Tambah</button></form></section>}
+ <section className="panel"><div className="panel-head"><div><h2>Daftar kategori</h2><p className="muted">{items.length} kategori</p></div></div>{items.length===0?<div className="empty">Belum ada kategori.</div>:<div className="category-grid">{items.map(c=>{const type=(c.type||c.transactionType?.name||"expense").toLowerCase();return <article className="category-item" key={c.id}><span className={`summary-icon ${type==="income"?"green":"red"}`}>{type==="income"?"↙":"↗"}</span><div><b>{c.name}</b><small>{type==="income"?"Pemasukan":"Pengeluaran"}</small></div>{owner&&<button className="delete-button" onClick={()=>void remove(c)}>Hapus</button>}</article>})}</div>}</section></>;
+}
