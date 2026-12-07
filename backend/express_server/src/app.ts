@@ -8,16 +8,38 @@ import authRoutes from './modules/auth/auth.routes.js';
 import categoryRoutes from './modules/categories/category.routes.js';
 import transactionRoutes from './modules/transactions/transaction.routes.js';
 import userRoutes from './modules/users/user.routes.js';
+import joinRoutes from './modules/joins/join.routes.js';
 import { HttpError } from './utils/http-error.js';
 
 const app = express();
+
+const isDevelopmentLoopbackOrigin = (origin: string): boolean => {
+    if (env.nodeEnv !== 'development') return false;
+
+    try {
+        const url = new URL(origin);
+        return (
+            url.protocol === 'http:' &&
+            url.pathname === '/' &&
+            !url.search &&
+            !url.hash &&
+            ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+        );
+    } catch {
+        return false;
+    }
+};
 
 app.disable('x-powered-by');
 app.use(helmet());
 app.use(
     cors({
         origin: (origin, callback) => {
-            if (!origin || env.corsOrigins.includes(origin)) {
+            if (
+                !origin ||
+                env.corsOrigins.includes(origin) ||
+                isDevelopmentLoopbackOrigin(origin)
+            ) {
                 callback(null, true);
                 return;
             }
@@ -40,6 +62,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/transactions', transactionRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/join-requests', joinRoutes);
 
 app.use((_req, res) => {
     res.status(404).json({ success: false, message: 'Endpoint not found.' });
