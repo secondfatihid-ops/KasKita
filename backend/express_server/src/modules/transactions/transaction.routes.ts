@@ -8,12 +8,14 @@ import {
     deleteTransaction,
     getTransactionById,
     getTransactions,
+    getBalance,
     updateTransaction
 } from './transaction.controller.js';
 
 const router = Router();
 
 router.use(authenticate, requireRole('cashier', 'owner'));
+router.get('/balance', getBalance);
 router.get('/', getTransactions);
 router.get('/:id', getTransactionById);
 router.post('/', uploadReceipt, verifyReceiptSignature, createTransaction);
