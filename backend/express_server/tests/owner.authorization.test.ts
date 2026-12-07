@@ -34,12 +34,16 @@ test('owner inherits cashier transaction access and can manage categories and ca
         user: { id: 1, name: 'Owner', email: 'owner@example.com', role: 'owner' }
     });
     categoryService.create = async (input) => ({ id: 3, ...input });
-    userService.create = async (input, actorRole) => {
+    userService.create = async (input, actorRole, actorId) => {
         assert.equal(actorRole, 'owner');
+        assert.equal(actorId, 1);
         if (input.role !== 'cashier') throw new HttpError(403, 'Owners can only manage cashier accounts.');
         return { id: 4, name: input.name, email: input.email, role: { name: input.role } };
     };
-    userService.getAll = async (role) => [{ id: 2, role }];
+    userService.getAll = async (ownerId) => {
+        assert.equal(ownerId, 1);
+        return [{ id: 2, ownerId, role: { name: 'cashier' } }];
+    };
     transactionService.getAll = async () => [];
 
     const server = app.listen(0, '127.0.0.1');
