@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/(app)/layout,_N_T_/(app)/transactions/layout,_N_T_/(app)/transactions/new/layout,_N_T_/(app)/transactions/new/page,_N_T_/transactions/new"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/a7fb83fec34b6df6cf0065c7e23bc3b553540a07cb442b3b7797918d6daabf95/$/transactions/new",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/(app)/transactions/new/page"
+    },
+    "isFallback": false
+  }
+}
