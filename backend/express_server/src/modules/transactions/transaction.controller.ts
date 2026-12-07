@@ -89,3 +89,7 @@ export const deleteTransaction: RequestHandler = async (req, res) => {
         { cleanup_warning: result.cleanupWarning }
     );
 };
+
+export const getBalance: RequestHandler = async (req, res) => {
+    sendSuccess(res, 200, 'Balance retrieved successfully.', await transactionService.getBalance(requireActor(req)));
+};
